@@ -3,10 +3,10 @@
   <CoSimulation modelIdentifier="Scale" />
   <ModelVariables>
     <ScalarVariable name="gain" valueReference="0" causality="parameter" variability="fixed">
-      <Real start="2" />
+      <Real start="2.0" />
     </ScalarVariable>
     <ScalarVariable name="u" valueReference="1" causality="input">
-      <Real start="0" />
+      <Real start="0.0" />
     </ScalarVariable>
     <ScalarVariable name="y" valueReference="2" causality="output">
       <Real />

@@ -39,7 +39,7 @@ enum { Sensor_Tank_VrInfoCount = 6 };
 
 struct Sensor_Tank_Instance {
   Sensor_VrMapping vr_map[6] = {};
-  double capacity = 3160;
+  double capacity = 3160.0;
   double reserve = 0.08;
   Sensor_Rate supply = {};
   Sensor_LevelState level = {};

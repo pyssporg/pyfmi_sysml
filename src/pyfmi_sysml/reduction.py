@@ -38,7 +38,11 @@ from pyfmi_interfaces.core.model import (
     Reduction,
     Variable,
 )
-from pyfmi_interfaces.core.spelling import DISCRETE_TYPES, INPUT_START
+from pyfmi_interfaces.core.spelling import (
+    DISCRETE_TYPES,
+    default_start,
+    format_start,
+)
 
 if TYPE_CHECKING:
     from pycps_sysml import (
@@ -99,15 +103,6 @@ def architecture(
             )
         return source
     return load_with_definitions(source, load, includes=roots)
-
-
-def _start_text(type_name: str, value: object | None) -> str | None:
-    """The formatted ``start`` text, or ``None`` when no default was authored."""
-    if value is None:
-        return None
-    from pycps_sysml.core import format_value
-
-    return format_value(type_name, value)
 
 
 def direction_causality(direction: str | None) -> str:
@@ -230,7 +225,7 @@ def component_interface(
                     description=attribute.doc,
                     member=member,
                     start=start,
-                    start_text=_start_text(type_name, start),
+                    start_text=format_start(type_name, start),
                 )
             )
 
@@ -262,7 +257,7 @@ def component_interface(
             for suffix, member in fields[-1].members():
                 counter += 1
                 start = (
-                    INPUT_START[type_name] if causality == "input" else None
+                    default_start(type_name) if causality == "input" else None
                 )
                 variables.append(
                     Variable(
@@ -283,7 +278,7 @@ def component_interface(
                         ),
                         member=f"{name}.{member}",
                         start=start,
-                        start_text=_start_text(type_name, start),
+                        start_text=format_start(type_name, start),
                     )
                 )
         if member_directions and all(

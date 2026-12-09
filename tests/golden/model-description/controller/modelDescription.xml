@@ -3,7 +3,7 @@
   <CoSimulation modelIdentifier="Controller" />
   <ModelVariables>
     <ScalarVariable name="gains[0]" valueReference="0" causality="parameter" variability="fixed">
-      <Real start="1" />
+      <Real start="1.0" />
     </ScalarVariable>
     <ScalarVariable name="gains[1]" valueReference="1" causality="parameter" variability="fixed">
       <Real start="2.5" />
@@ -12,10 +12,10 @@
       <String start="nominal" />
     </ScalarVariable>
     <ScalarVariable name="command.manual" valueReference="3" causality="input">
-      <Real start="0" />
+      <Real start="0.0" />
     </ScalarVariable>
     <ScalarVariable name="command.auto" valueReference="4" causality="input">
-      <Real start="0" />
+      <Real start="0.0" />
     </ScalarVariable>
     <ScalarVariable name="command.mode" valueReference="5" causality="input" variability="discrete">
       <Integer start="0" />

@@ -33,7 +33,7 @@ enum { Minimal_Scale_VrInfoCount = 3 };
 
 struct Minimal_Scale_Instance {
   Minimal_VrMapping vr_map[3] = {};
-  double gain = 2;
+  double gain = 2.0;
   Minimal_Signal u = {};
   Minimal_Signal y = {};
   /* Implementer-owned state; the runtime never reads or writes it. */

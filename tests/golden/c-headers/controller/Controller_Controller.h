@@ -45,7 +45,7 @@ enum { Controller_Controller_VrInfoCount = 9 };
 
 struct Controller_Controller_Instance {
   Controller_VrMapping vr_map[9] = {};
-  double gains[2] = {1, 2.5};
+  double gains[2] = {1.0, 2.5};
   std::string label = "nominal";
   Controller_Command command = {};
   Controller_Throttle throttle = {};

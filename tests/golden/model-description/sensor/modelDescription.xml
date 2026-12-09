@@ -3,13 +3,13 @@
   <CoSimulation modelIdentifier="Tank" />
   <ModelVariables>
     <ScalarVariable name="capacity" valueReference="0" causality="parameter" variability="fixed">
-      <Real start="3160" />
+      <Real start="3160.0" />
     </ScalarVariable>
     <ScalarVariable name="reserve" valueReference="1" causality="parameter" variability="fixed">
       <Real start="0.08" />
     </ScalarVariable>
     <ScalarVariable name="supply.rate" valueReference="2" causality="input">
-      <Real start="0" />
+      <Real start="0.0" />
     </ScalarVariable>
     <ScalarVariable name="level.remaining" valueReference="3" causality="output">
       <Real />

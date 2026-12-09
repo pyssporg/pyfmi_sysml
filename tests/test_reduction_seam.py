@@ -151,7 +151,7 @@ def test_reduction_keeps_typed_starts(tmp_path: Path) -> None:
     }
     assert starts["gain"] == (2.5, "2.5")
     assert starts["label"] == ("nominal", "nominal")
-    assert starts["command.manual"] == (0.0, "0")
+    assert starts["command.manual"] == (0.0, "0.0")
     assert starts["command.mode"] == (0, "0")
     assert starts["command.enabled"] == (False, "false")
 

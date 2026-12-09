@@ -33,7 +33,7 @@ enum { Generator_Generator_VrInfoCount = 3 };
 
 struct Generator_Generator_Instance {
   Generator_VrMapping vr_map[3] = {};
-  double gain = 2;
+  double gain = 2.0;
   double offset = 0.5;
   Generator_RealSignal y = {};
   /* Implementer-owned state; the runtime never reads or writes it. */

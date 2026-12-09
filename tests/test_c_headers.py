@@ -708,7 +708,7 @@ def test_base_index_one_shifts_names_not_storage(tmp_path: Path) -> None:
 
     component_text = _text(written[1])
 
-    assert "double gains[2] = {1, 2.5};" in component_text
+    assert "double gains[2] = {1.0, 2.5};" in component_text
     assert "_VR_GAINS_1_] = {&instance->gains[0]" in component_text
     assert "_VR_GAINS_2_] = {&instance->gains[1]" in component_text
     assert "_VR_GAINS_1" in component_text

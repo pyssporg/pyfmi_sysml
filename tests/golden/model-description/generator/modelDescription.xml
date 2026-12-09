@@ -3,7 +3,7 @@
   <CoSimulation modelIdentifier="Generator" />
   <ModelVariables>
     <ScalarVariable name="gain" valueReference="0" causality="parameter" variability="fixed">
-      <Real start="2" />
+      <Real start="2.0" />
     </ScalarVariable>
     <ScalarVariable name="offset" valueReference="1" causality="parameter" variability="fixed">
       <Real start="0.5" />

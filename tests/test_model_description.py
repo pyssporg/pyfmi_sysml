@@ -342,11 +342,11 @@ def test_controller_variable_summary_is_exact() -> None:
         )
         for variable in document.variables
     ] == [
-        ("gains[0]", 0, "parameter", "fixed", "1", "Real"),
+        ("gains[0]", 0, "parameter", "fixed", "1.0", "Real"),
         ("gains[1]", 1, "parameter", "fixed", "2.5", "Real"),
         ("label", 2, "parameter", "fixed", "nominal", "String"),
-        ("command.manual", 3, "input", None, "0", "Real"),
-        ("command.auto", 4, "input", None, "0", "Real"),
+        ("command.manual", 3, "input", None, "0.0", "Real"),
+        ("command.auto", 4, "input", None, "0.0", "Real"),
         ("command.mode", 5, "input", "discrete", "0", "Integer"),
         ("throttle.demand", 6, "output", None, None, "Real"),
         ("throttle.enabled", 7, "output", "discrete", None, "Boolean"),
@@ -439,11 +439,11 @@ def test_mixed_port_members_carry_their_own_causality(tmp_path: Path) -> None:
         (variable.name, variable.causality, variable.start_text)
         for variable in component.variables
     ] == [
-        ("sig.p[1]", "input", "0"),
-        ("sig.p[2]", "input", "0"),
-        ("sig.p[3]", "input", "0"),
+        ("sig.p[1]", "input", "0.0"),
+        ("sig.p[2]", "input", "0.0"),
+        ("sig.p[3]", "input", "0.0"),
         ("sig.m", "output", None),
-        ("fallback.n", "input", "0"),
+        ("fallback.n", "input", "0.0"),
     ]
     assert [
         (port.name, port.direction, port.causality) for port in component.ports
@@ -706,12 +706,12 @@ def test_conjugated_port_flips_member_causality(tmp_path: Path) -> None:
         for variable in by_name["Source"].variables
     ] == [
         ("feed.p", "output", None),
-        ("feed.m", "input", "0"),
+        ("feed.m", "input", "0.0"),
     ]
     assert [
         (variable.name, variable.causality, variable.start_text)
         for variable in by_name["Sink"].variables
     ] == [
-        ("feed.p", "input", "0"),
+        ("feed.p", "input", "0.0"),
         ("feed.m", "output", None),
     ]

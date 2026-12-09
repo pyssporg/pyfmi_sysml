@@ -3,13 +3,13 @@
   <CoSimulation modelIdentifier="Sensor" />
   <ModelVariables>
     <ScalarVariable name="gain" valueReference="0" causality="parameter" variability="fixed">
-      <Real start="1" />
+      <Real start="1.0" />
     </ScalarVariable>
     <ScalarVariable name="offset" valueReference="1" causality="parameter" variability="fixed">
-      <Real start="0" />
+      <Real start="0.0" />
     </ScalarVariable>
     <ScalarVariable name="raw" valueReference="2" causality="input">
-      <Real start="0" />
+      <Real start="0.0" />
     </ScalarVariable>
     <ScalarVariable name="measured" valueReference="3" causality="output">
       <Real />
