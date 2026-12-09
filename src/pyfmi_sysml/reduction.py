@@ -25,6 +25,7 @@ direction out of the signal declaration.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 from functools import cache
 from os import PathLike
 from typing import TYPE_CHECKING
@@ -37,6 +38,7 @@ from pyfmi_interfaces.core.model import (
     PortGroup,
     Reduction,
     Variable,
+    parameter_variables,
 )
 from pyfmi_interfaces.core.spelling import (
     DISCRETE_TYPES,
@@ -204,28 +206,20 @@ def component_interface(
         items = parameter_items(attribute, base_index=base_index)
         count = len(items)
         array = count if count > 1 or attribute.multiplicity else None
-        parameters.append(Field(attribute.name, type_name, array, base_index))
-        for position, item in enumerate(items):
+        field = Field(attribute.name, type_name, array, base_index)
+        parameters.append(field)
+        starts = tuple(item.value for item in items)
+        for variable in parameter_variables(
+            field,
+            start=starts[0] if array is None else starts,
+            description=attribute.doc,
+        ):
             counter += 1
-            # The FMI name is offset by base_index; the C member is not.
-            member = (
-                item.name
-                if array is None
-                else f"{attribute.name}[{position}]"
-            )
-            start = item.value
             variables.append(
-                Variable(
-                    name=item.name,
-                    type_name=type_name,
-                    causality="parameter",
-                    variability="fixed",
+                replace(
+                    variable,
                     value_reference=counter - 1,
                     index=counter,
-                    description=attribute.doc,
-                    member=member,
-                    start=start,
-                    start_text=format_start(type_name, start),
                 )
             )
 
