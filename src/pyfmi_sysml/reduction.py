@@ -320,13 +320,14 @@ def component_interface(
     )
 
 
-def export_identity(
-    architecture: Architecture, system: PartDefinition
-) -> ExportIdentity:
-    """The naming rule for the export unit ``resolve_system`` selected."""
-    from pycps_sysml.metadata.roles import is_fmu_model
+def export_identity(component: Component) -> ExportIdentity:
+    """The FMI identity of one exported component: its own name.
 
-    return ExportIdentity(system.name, is_fmu_model(architecture, system))
+    A component is the model.  The composition that selected it is a source
+    container, not a qualification of the model name or guid, so no system
+    prefix is added here.
+    """
+    return ExportIdentity(model_name=component.name)
 
 
 def _fmu_leaves(
@@ -511,67 +512,106 @@ def _experiment(
     )
 
 
+def _exported_definitions(
+    architecture: Architecture, system: PartDefinition
+) -> list[PartDefinition]:
+    """The part definitions the selected export unit contributes.
+
+    A composition that is itself an FMU model exports that definition; a
+    container root exports its leaf descendants.  Shared role bases are already
+    removed by :func:`_fmu_leaves`, and a container is never a component.
+    """
+    from pycps_sysml import effective_members
+    from pycps_sysml.metadata.roles import is_fmu_model
+
+    if is_fmu_model(architecture, system):
+        return [system]
+    return [
+        definition
+        for definition in sorted(
+            _component_definitions(architecture, system),
+            key=lambda candidate: candidate.name,
+        )
+        if not effective_members(architecture, definition).parts
+    ]
+
+
+def _select_definition(
+    definitions: list[PartDefinition], requested: str | None
+) -> PartDefinition:
+    """The one exported definition, selected by name when the unit has several."""
+    if requested is not None:
+        for definition in definitions:
+            if definition.name == requested:
+                return definition
+        available = ", ".join(sorted(item.name for item in definitions))
+        raise ValueError(
+            f"no exported component named {requested!r}; choose from: {available}"
+        )
+    if len(definitions) == 1:
+        return definitions[0]
+    available = ", ".join(sorted(item.name for item in definitions))
+    raise ValueError(
+        f"the export unit has {len(definitions)} components "
+        f"({available}); pass component= to select one"
+    )
+
+
 def to_reduction(
     source: Reduction | Architecture | str | PathLike[str],
     *,
     composition: str | None = None,
+    component: str | None = None,
     base_index: int = 0,
     includes: Iterable[str | PathLike[str]] = (),
 ) -> Reduction:
-    """Reduce an architecture, or return the ``Reduction`` already given.
+    """Reduce one exported component, or return the ``Reduction`` already given.
 
     This is the only place that reads the SysML dialect. Every artifact
     generator calls it once and then works on the parser-free result, so a
     caller that already holds a :class:`Reduction` runs the generators without
     ``pycps_sysml`` being imported.
 
+    A ``Reduction`` carries exactly one component because a model *is* one
+    component; the composition root is only the selection device.  A unit that
+    exports several components requires ``component=``.
+
     ``includes`` are extra package roots merged into the load when ``source`` is
     a path; the root is loaded exactly once.  An already loaded architecture or
     reduction is not re-resolved, so ``includes`` is refused there.
 
-    A ``Reduction`` has already fixed ``composition`` and ``base_index``, and an
-    architecture is already loaded with its includes; passing those arguments
-    again is refused rather than silently ignored.
+    A ``Reduction`` has already fixed ``composition``, ``component`` and
+    ``base_index``, and an architecture is already loaded with its includes;
+    passing those arguments again is refused rather than silently ignored.
     """
     if isinstance(source, Reduction):
-        if composition is not None or base_index != 0 or tuple(includes):
+        if (
+            composition is not None
+            or component is not None
+            or base_index != 0
+            or tuple(includes)
+        ):
             raise ValueError(
-                "A Reduction already fixes composition and base_index; "
-                "reduce the architecture with those arguments instead"
+                "A Reduction already fixes composition, component and "
+                "base_index; reduce the architecture with those arguments "
+                "instead"
             )
         return source
 
-    from pycps_sysml import effective_members
     from pycps_sysml.parameters import SSP_POLICY, validate_parameter_dialect
 
     parsed = architecture(source, includes=includes)
     system = resolve_system(parsed, composition)
-    identity = export_identity(parsed, system)
     validate_parameter_dialect(parsed, system, policy=SSP_POLICY)
-    if identity.direct:
-        definitions = [system]
-    else:
-        definitions = [
-            definition
-            for definition in sorted(
-                _component_definitions(parsed, system),
-                key=lambda candidate: candidate.name,
-            )
-            if not effective_members(parsed, definition).parts
-        ]
+    definition = _select_definition(
+        _exported_definitions(parsed, system), component
+    )
+    item = component_interface(parsed, definition, base_index=base_index)
     return Reduction(
-        components=tuple(
-            component_interface(parsed, definition, base_index=base_index)
-            for definition in definitions
-        ),
-        identity=identity,
+        component=item,
+        identity=export_identity(item),
         package=parsed.package_name,
         experiment=_experiment(parsed, system),
-        root=system.name,
-        attributes=tuple(
-            (attribute.name, attribute.value)
-            for attribute in system.attributes.values()
-        ),
     )
 
 
@@ -589,11 +629,14 @@ def components(
     reported instead of silently dropped. ``base_index`` is forwarded to each
     component's interface.
     """
-    return list(
-        to_reduction(
-            architecture, composition=composition, base_index=base_index
-        ).components
-    )
+    from pycps_sysml.parameters import SSP_POLICY, validate_parameter_dialect
+
+    system = resolve_system(architecture, composition)
+    validate_parameter_dialect(architecture, system, policy=SSP_POLICY)
+    return [
+        component_interface(architecture, definition, base_index=base_index)
+        for definition in _exported_definitions(architecture, system)
+    ]
 
 
 def component(

@@ -40,7 +40,7 @@ def generate_model_description(
     base_index: int = 0,
     includes: Iterable[str | PathLike[str]] = (),
 ) -> list[Path]:
-    """Write ``modelDescription.xml`` per component from a SysML source.
+    """Write ``<out>/modelDescription.xml`` from a SysML source.
 
     ``includes`` are extra package roots merged into the one load a path
     source needs; see :func:`pyfmi_sysml.reduction.to_reduction`.
@@ -49,11 +49,11 @@ def generate_model_description(
         to_reduction(
             source,
             composition=composition,
+            component=component,
             base_index=base_index,
             includes=includes,
         ),
         output_dir,
-        component=component,
         generation_time=generation_time,
     )
 
@@ -77,11 +77,11 @@ def generate_c_headers(
         to_reduction(
             source,
             composition=composition,
+            component=component,
             base_index=base_index,
             includes=includes,
         ),
         output_dir,
-        component=component,
         prefix=prefix,
     )
 
@@ -106,11 +106,11 @@ def generate_c_runtime(
         to_reduction(
             source,
             composition=composition,
+            component=component,
             base_index=base_index,
             includes=includes,
         ),
         output_dir,
-        component=component,
         prefix=prefix,
         omit=omit,
     )
@@ -121,6 +121,7 @@ def generate_modelica(
     output_dir: str | Path,
     *,
     composition: str | None = None,
+    component: str | None = None,
     package: str = DEFAULT_PACKAGE,
     within: str | None = None,
     includes: Iterable[str | PathLike[str]] = (),
@@ -131,7 +132,12 @@ def generate_modelica(
     source needs; see :func:`pyfmi_sysml.reduction.to_reduction`.
     """
     return _generate_modelica(
-        to_reduction(source, composition=composition, includes=includes),
+        to_reduction(
+            source,
+            composition=composition,
+            component=component,
+            includes=includes,
+        ),
         output_dir,
         package=package,
         within=within,

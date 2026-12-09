@@ -3,9 +3,9 @@
 
 #include "Controller_InterfaceCommon.h"
 
-/* Generated interface for Controller.Controller. Do not edit manually. */
+/* Generated interface for Controller. Do not edit manually. */
 
-#define CONTROLLER_CONTROLLER_GUID "{64044cfb-9f40-5998-99f1-6652e4828def}"
+#define CONTROLLER_CONTROLLER_GUID "{392fd5bc-f177-5f54-9443-620c57c2d489}"
 
 typedef enum Controller_Controller_ValueReference {
   CONTROLLER_CONTROLLER_VR_GAINS_0_ = 0,
@@ -21,6 +21,25 @@ typedef enum Controller_Controller_ValueReference {
 
 enum { Controller_Controller_VrCount = 9 };
 
+typedef struct Controller_Controller_VrInfo {
+  unsigned int value_reference;
+  Controller_DataType type;
+  bool writable;
+} Controller_Controller_VrInfo;
+
+static const Controller_Controller_VrInfo Controller_Controller_VR_INFO[] = {
+  {CONTROLLER_CONTROLLER_VR_GAINS_0_, CONTROLLER_DATA_REAL, true},
+  {CONTROLLER_CONTROLLER_VR_GAINS_1_, CONTROLLER_DATA_REAL, true},
+  {CONTROLLER_CONTROLLER_VR_LABEL, CONTROLLER_DATA_STRING, true},
+  {CONTROLLER_CONTROLLER_VR_COMMAND_MANUAL, CONTROLLER_DATA_REAL, true},
+  {CONTROLLER_CONTROLLER_VR_COMMAND_AUTO, CONTROLLER_DATA_REAL, true},
+  {CONTROLLER_CONTROLLER_VR_COMMAND_MODE, CONTROLLER_DATA_INTEGER, true},
+  {CONTROLLER_CONTROLLER_VR_THROTTLE_DEMAND, CONTROLLER_DATA_REAL, false},
+  {CONTROLLER_CONTROLLER_VR_THROTTLE_ENABLED, CONTROLLER_DATA_BOOLEAN, false},
+  {CONTROLLER_CONTROLLER_VR_STATUS_CODE, CONTROLLER_DATA_INTEGER, false},
+};
+enum { Controller_Controller_VrInfoCount = 9 };
+
 #ifdef __cplusplus
 #include <string>
 
@@ -33,6 +52,7 @@ struct Controller_Controller_Instance {
   Controller_Status status = {};
   /* Implementer-owned state; the runtime never reads or writes it. */
   void* user_data = nullptr;
+  void* runtime_context = nullptr;  /* Shell-owned; the runtime sets it, the model reads it. */
 };
 
 inline void Controller_Controller_initialize_vr_map(Controller_Controller_Instance* instance) {

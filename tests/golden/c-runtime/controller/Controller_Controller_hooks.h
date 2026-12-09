@@ -7,6 +7,19 @@
 /* Model hooks for Controller.Controller. Implemented in Controller_Controller_model.cpp. */
 
 #ifdef __cplusplus
+struct Controller_Controller_RuntimeContext {
+  const fmi2CallbackFunctions* callbacks;
+  const char* instance_name;
+  const bool* value_set;  /* length Controller_Controller_VrCount; true = set since the last DoStep */
+};
+
+static inline Controller_Controller_RuntimeContext* Controller_Controller_context(
+    Controller_Controller_Instance* instance) {
+  return static_cast<Controller_Controller_RuntimeContext*>(instance->runtime_context);
+}
+#endif
+
+#ifdef __cplusplus
 extern "C" {
 #endif
 

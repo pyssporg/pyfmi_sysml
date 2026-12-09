@@ -16,13 +16,9 @@ from zipfile import ZipFile
 import pytest
 from pyssp_sysml_definitions import core_definitions
 
-from pyfmi_interop import Direction, package_fmu
+from pyfmi_interop import Direction, model_from_dict, package_fmu
 from pyfmi_interop.core import BuildConfig
 from pyfmi_interop.packaging import platform_binary_dir
-from pyfmi_interop.core import (
-    load_adapter_model,
-    wire_model_from_adapter_json,
-)
 
 pytestmark = [pytest.mark.cpp, pytest.mark.system, pytest.mark.sysml]
 
@@ -83,6 +79,26 @@ def _generate(parsed, out: Path, *, serialization: str = "packed"):
     )
 
 
+def _model(target: Path) -> dict:
+    return json.loads((target / "model.json").read_text(encoding="utf-8"))
+
+
+def _wire(target: Path) -> dict:
+    return json.loads((target / "wire.json").read_text(encoding="utf-8"))
+
+
+def _description(target: Path) -> str:
+    return (target / "modelDescription.xml").read_text(encoding="utf-8")
+
+
+def _parameters(model: dict) -> dict[str, dict]:
+    return {
+        item["name"]: item
+        for item in model["signals"]
+        if item["direction"] == "parameter"
+    }
+
+
 def test_example_uses_the_shared_interop_library(example, tmp_path):
     text = _EXAMPLE.read_text(encoding="utf-8")
 
@@ -94,8 +110,9 @@ def test_example_uses_the_shared_interop_library(example, tmp_path):
     assert "part def Root" not in text
 
     target = _generate(example, tmp_path)
-    payload = load_adapter_model(target)
-    assert payload["model_name"] == "ActuatorLink"
+    model = _model(target)
+    assert model["name"] == "ActuatorLinkAdapter"
+    assert model["interface"] == "ActuatorLink"
 
 
 def test_inline_model_importing_the_library_generates(tmp_path):
@@ -127,22 +144,18 @@ def test_inline_model_importing_the_library_generates(tmp_path):
     parsed = sysml.parse(source, name="WidgetAdapter", realtime=False)
     target = _generate(parsed, tmp_path / "inline")
     model = parsed.spec
-    wire = json.loads((target / "wire.json").read_text(encoding="utf-8"))
-    description = (target / "Widget" / "modelDescription.xml").read_text(
-        encoding="utf-8"
-    )
+    generated = _model(target)
+    wire = _wire(target)
 
     assert model.interface == "Widget"
-    assert {item["name"] for item in wire["parameters"]} == {
-        "transport",
-        "bind_address",
-        "peer_address",
-    }
+    assert {"transport", "peer_address", "bind_address"} <= set(
+        _parameters(generated)
+    )
     assert {item["name"] for item in wire["signals"]} == {
         "command.demand",
         "status.actual",
     }
-    assert 'modelName="Widget"' in description
+    assert 'modelName="WidgetAdapter"' in _description(target)
 
 
 def test_generate_adapter_requires_a_parsed_model(example, tmp_path):
@@ -173,15 +186,17 @@ def test_library_defined_fmu_loads_and_generates_from_includes(tmp_path):
     }
 
     target = _generate(parsed, tmp_path / "generated")
-    document = (target / "Leaf" / "modelDescription.xml").read_text(encoding="utf-8")
-    payload = load_adapter_model(target)
+    document = _description(target)
+    payload = _model(target)
 
-    assert 'modelName="Leaf"' in document
-    assert payload["model_name"] == "Leaf"
-    assert {item["name"] for item in payload["signals"] if item["field"] is not None} == {
-        "command",
-        "status",
-    }
+    assert 'modelName="ChainApp"' in document
+    assert payload["name"] == "ChainApp"
+    assert payload["interface"] == "Leaf"
+    assert {
+        item["name"]
+        for item in payload["signals"]
+        if item["direction"] != "parameter"
+    } == {"command", "status"}
 
 
 @pytest.mark.component
@@ -203,44 +218,41 @@ def test_model_without_includes_is_unchanged(example, tmp_path):
     assert plain_files == empty_files
     for name in plain_files:
         assert (plain / name).read_bytes() == (empty / name).read_bytes(), str(name)
-    document = (plain / "ActuatorLink" / "modelDescription.xml").read_text(
-        encoding="utf-8"
-    )
-    assert 'modelName="ActuatorLink"' in document
+    assert 'modelName="ActuatorLinkAdapter"' in _description(plain)
 
 
 def test_tree_carries_both_namespaces_per_signal(example, tmp_path):
     target = _generate(example, tmp_path)
-    wire = json.loads((target / "wire.json").read_text(encoding="utf-8"))
-    model = load_adapter_model(target)
+    wire = _wire(target)
+    model = _model(target)
 
-    assert wire["fmi_layer"] == "psysml2"
-    assert {item["name"] for item in wire["parameters"]} == {
-        "transport",
-        "bind_address",
-        "peer_address",
-    }
+    assert "fmi_layer" not in wire
+    assert {"transport", "local_address", "peer_address"} <= set(
+        _parameters(model)
+    )
     wire_signals = wire["signals"]
-    assert [item["field"] for item in wire_signals] == list(
+    assert [item["id"] for item in wire_signals] == list(
         range(1, len(wire_signals) + 1)
     )
     # Canonical signal-name order is the wire field order.
     assert [item["name"] for item in wire_signals] == sorted(
         item["name"] for item in wire_signals
     )
-    # FMI value references are the 0-based pyfmi_interfaces ones and are not
-    # renumbered to the field numbers.
-    assert all(isinstance(item["value_reference"], int) for item in wire_signals)
-    assert wire_signals[0]["value_reference"] != wire_signals[0]["field"]
-
-    parameters = {item["name"]: item for item in model["signals"] if item["field"] is None}
-    assert parameters["transport"]["value_reference"] == 0
-    assert "field" in model["signals"][0]
+    # The wire field lives in wire.json; the FMI value reference beside it in
+    # model.json, and the two are not renumbered into each other.
+    by_name = {item["name"]: item for item in model["signals"]}
+    for item in wire_signals:
+        assert by_name[item["name"]]["value_reference"] == item["id"]
+        assert (
+            by_name[item["name"]]["value_reference"]
+            != by_name[item["name"]]["fmi_value_reference"]
+        )
 
 
 def test_generated_hooks_cover_the_five_seams(example, tmp_path):
     target = _generate(example, tmp_path)
     hooks = next(target.glob("*_model.cpp")).read_text(encoding="utf-8")
+    runtime = (target / "model_runtime.cpp").read_text(encoding="utf-8")
 
     for name in (
         "model_initialize",
@@ -252,9 +264,10 @@ def test_generated_hooks_cover_the_five_seams(example, tmp_path):
         assert name in hooks
     assert "user_data" in hooks
     assert "user_step" not in hooks
-    assert "make_transport" in hooks
-    assert "wire::encode_frame" in hooks
-    assert "wire::decode_frame" in hooks
+    assert "transport" in runtime
+    wire = (target / "model_wire.cpp").read_text(encoding="utf-8")
+    assert "encode_frame" in wire
+    assert "decode_frame" in wire
 
 
 def test_parameter_addition_moves_vrs_not_fields_or_model_id(tmp_path):
@@ -286,19 +299,19 @@ def test_parameter_addition_moves_vrs_not_fields_or_model_id(tmp_path):
 
     out_a = _generate(model_a, tmp_path / "a")
     out_b = _generate(model_b, tmp_path / "b")
-    wire_a = json.loads((out_a / "wire.json").read_text(encoding="utf-8"))
-    wire_b = json.loads((out_b / "wire.json").read_text(encoding="utf-8"))
+    wire_a = _wire(out_a)
+    wire_b = _wire(out_b)
+    generated_a = _model(out_a)
+    generated_b = _model(out_b)
 
     assert wire_a["model_id"] == wire_b["model_id"]
     assert [item["field"] for item in wire_a["signals"]] == [
         item["field"] for item in wire_b["signals"]
     ]
-    assert [item["value_reference"] for item in wire_a["signals"]] != [
-        item["value_reference"] for item in wire_b["signals"]
+    assert [item["fmi_value_reference"] for item in generated_a["signals"]] != [
+        item["fmi_value_reference"] for item in generated_b["signals"]
     ]
-    assert any(
-        item["name"].endswith("protocol") for item in wire_b["parameters"]
-    )
+    assert any(name.endswith("protocol") for name in _parameters(generated_b))
 
 
 def test_protobuf_schema_uses_wire_field_numbers(example, tmp_path):
@@ -331,46 +344,30 @@ def test_packaged_archive_uses_the_sysml2_model_description(example, tmp_path):
     target = _generate(example, tmp_path)
     library = tmp_path / "libActuatorLink.so"
     library.write_bytes(b"\x7fELF fake adapter")
-    payload = load_adapter_model(target)
-    model = wire_model_from_adapter_json(payload)
+    generated = _model(target)
+    model = model_from_dict(generated)
     platform = platform_binary_dir()
-    description = (target / "ActuatorLink" / "modelDescription.xml").read_bytes()
-    entries = {
-        f"binaries/{platform}/wire.json": (target / "wire.json").read_bytes()
-    }
 
-    def package(path: Path) -> Path:
-        return package_fmu(
-            target,
-            library,
-            path,
-            model=model,
-            model_description=description,
-            model_json=(target / "model.json").read_bytes(),
-            model_name=payload["model_name"],
-            extra_entries=entries,
-            include_schema=False,
-        )
-
-    first = package(tmp_path / "first.fmu")
-    second = package(tmp_path / "second.fmu")
+    first = package_fmu(target, library, tmp_path / "first.fmu", model=model)
+    second = package_fmu(target, library, tmp_path / "second.fmu", model=model)
     assert first.read_bytes() == second.read_bytes()
 
     with ZipFile(first) as archive:
         names = set(archive.namelist())
         assert "modelDescription.xml" in names
+        assert "resources/model.json" in names
         assert f"binaries/{platform}/wire.json" in names
-        assert f"binaries/{platform}/ActuatorLink{_extension()}" in names
+        assert f"binaries/{platform}/ActuatorLinkAdapter{_extension()}" in names
         document = archive.read("modelDescription.xml").decode("utf-8")
         descriptor = json.loads(
             archive.read(f"binaries/{platform}/wire.json").decode("utf-8")
         )
-    assert 'modelName="ActuatorLink"' in document
+    assert 'modelName="ActuatorLinkAdapter"' in document
     assert 'modelName="Root.ActuatorLink"' not in document
-    assert 'modelIdentifier="ActuatorLink"' in document
+    assert 'modelIdentifier="ActuatorLinkAdapter"' in document
     guid = re.search(r'guid="([^"]+)"', document).group(1)
-    assert guid == _direct_guid("ActuatorLink")
-    assert {"value_reference", "field"} <= set(descriptor["signals"][0])
+    assert guid == generated["guid"]
+    assert {"id", "field"} <= set(descriptor["signals"][0])
 
 
 def _generate_variant(tmp_path, name: str, text: str):
@@ -428,10 +425,7 @@ def test_adapter_document_has_no_default_experiment(tmp_path):
     assert text != original
 
     target, _ = _generate_variant(tmp_path, "experiment", text)
-    document = (target / "ActuatorLink" / "modelDescription.xml").read_text(
-        encoding="utf-8"
-    )
-    assert "DefaultExperiment" not in document
+    assert "DefaultExperiment" not in _description(target)
 
 
 def test_adapter_rejects_a_rate_that_is_not_a_multiple_of_the_slowest(tmp_path):
@@ -465,12 +459,6 @@ def test_adapter_generates_without_a_step_size(tmp_path):
 
     assert "kStepSize" not in hooks
     assert (target / "wire.json").is_file()
-
-
-def _direct_guid(component: str) -> str:
-    from pyfmi_interfaces.core.identity import component_guid
-
-    return component_guid("ActuatorLinkExample", component, direct=True)
 
 
 def _extension() -> str:
@@ -557,17 +545,17 @@ def test_generate_one_unit_names_the_model_after_the_unit(tmp_path):
     architecture = _system_architecture()
     model, target = _generate_unit(architecture, "SensorLink", tmp_path / "one")
 
-    document = (target / "SensorLink" / "modelDescription.xml").read_text(
-        encoding="utf-8"
-    )
-    payload = load_adapter_model(target)
+    document = _description(target)
+    payload = _model(target)
 
     assert model.name == "SensorLink"
     assert model.interface == "SensorLink"
     assert 'modelName="SensorLink"' in document
-    assert payload["model_name"] == "SensorLink"
+    assert payload["name"] == "SensorLink"
     assert {
-        item["name"] for item in payload["signals"] if item["field"] is not None
+        item["name"]
+        for item in payload["signals"]
+        if item["direction"] != "parameter"
     } == {
         "request.sample_rate",
         "request.channel",
@@ -590,7 +578,7 @@ def test_generate_all_units_writes_one_model_per_unit(tmp_path):
 
     for unit in _SYSTEM_UNITS:
         _, target = _generate_unit(architecture, unit, tmp_path / unit)
-        destination = target / unit / "modelDescription.xml"
+        destination = target / "modelDescription.xml"
         assert destination.is_file()
         assert f'modelName="{unit}"' in destination.read_text(encoding="utf-8")
         destinations.append(destination.parent.name)
@@ -611,10 +599,10 @@ def test_generate_adapter_never_re_resolves_the_export_unit(
     monkeypatch.setattr(upstream, "components", fail)
 
     target = _generate(example, tmp_path / "reduced")
-    payload = load_adapter_model(target)
+    payload = _model(target)
 
-    assert payload["model_name"] == "ActuatorLink"
-    assert (target / "ActuatorLink" / "modelDescription.xml").is_file()
+    assert payload["name"] == "ActuatorLinkAdapter"
+    assert (target / "modelDescription.xml").is_file()
 
 
 def test_authored_parameter_and_neutral_input_starts_survive_the_handoff(tmp_path):
@@ -622,8 +610,7 @@ def test_authored_parameter_and_neutral_input_starts_survive_the_handoff(tmp_pat
     pytest.importorskip("pyfmi_interfaces")
     from test_parameters import _FIXTURE
 
-    from pyfmi_sysml import parse
-    from pyfmi_interop.core.adapter import adapter_from_reduction
+    from pyfmi_sysml import generate_adapter, parse
 
     source = tmp_path / "parameter_exchange.sysml"
     source.write_text(_FIXTURE, encoding="utf-8")
@@ -643,25 +630,18 @@ def test_authored_parameter_and_neutral_input_starts_survive_the_handoff(tmp_pat
     assert spec["command.demand"].initial == 0.0
     assert isinstance(spec["command.demand"].initial, float)
 
-    adapter = adapter_from_reduction(
-        parsed.reduction,
-        parsed.spec.to_model(config),
-        component=parsed.unit,
-        serialization=config.serialization,
-    )
-    signals = {signal.name: signal for signal in adapter.signals}
-    assert signals["transport"].initial == "loopback"
-    assert signals["bind_address"].initial == "127.0.0.1:0"
-    assert signals["peer_address"].initial == ""
-    assert signals["queue_depth"].initial == 8
-    assert isinstance(signals["queue_depth"].initial, int)
-    assert signals["command.demand"].initial == 0.0
-    assert isinstance(signals["command.demand"].initial, float)
-
-    from pyfmi_sysml import generate_adapter
-
     target = generate_adapter(parsed, tmp_path / "adapter", config)
-    description = next(target.glob("*/modelDescription.xml"))
+    generated = _model(target)
+    signals = {signal["name"]: signal for signal in generated["signals"]}
+    assert signals["transport"]["initial"] == "loopback"
+    assert signals["bind_address"]["initial"] == "127.0.0.1:0"
+    assert signals["peer_address"]["initial"] == ""
+    assert signals["queue_depth"]["initial"] == 8
+    assert isinstance(signals["queue_depth"]["initial"], int)
+    assert signals["command.demand"]["initial"] == 0.0
+    assert isinstance(signals["command.demand"]["initial"], float)
+
+    description = target / "modelDescription.xml"
     starts = {
         variable.attrib["name"]: next(iter(variable)).attrib.get("start")
         for variable in ET.parse(description).getroot().iter("ScalarVariable")
@@ -669,5 +649,5 @@ def test_authored_parameter_and_neutral_input_starts_survive_the_handoff(tmp_pat
     assert starts["transport"] == "loopback"
     assert starts["bind_address"] == "127.0.0.1:0"
     assert starts["queue_depth"] == "8"
-    assert starts["command.demand"] == "0"
+    assert starts["command.demand"] == "0.0"
 

@@ -39,5 +39,5 @@ def test_the_iterative_example_fails_at_the_port_change() -> None:
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Scaler.mo" in result.stdout
-    assert "raw.value not found in scope" in result.stdout
+    assert "raw not found in scope" in result.stdout
     assert "limited.clipped" in result.stdout

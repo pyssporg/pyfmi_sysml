@@ -27,14 +27,12 @@ from pyfmi_interfaces.c.runtime import (
     model_source_name,
     runtime_source_name,
 )
-from pyfmi_interfaces.core import fmi2_headers
-from pyfmi_interfaces.core.identity import component_guid
+from pyfmi_interfaces.core import ExportIdentity, fmi2_headers
+from pyfmi_interfaces.core.identity import resolve_guid
 from pyfmi_sysml import (
     components,
-    export_identity,
     generate_c_headers,
     generate_c_runtime,
-    resolve_system,
 )
 from pyfmi_sysml.cli import main
 
@@ -88,17 +86,13 @@ def _source(subject: str) -> Path:
 
 def _identity(source: Path):
     architecture = load(source)
-    system = resolve_system(architecture)
-    direct = export_identity(architecture, system).direct
-    return architecture, system, direct, components(architecture)
+    return architecture, components(architecture)
 
 
 def _stems(source: Path):
-    architecture, system, direct, exported = _identity(source)
+    architecture, exported = _identity(source)
     package = architecture.package_name
-    return package, [
-        header_stem(package, item.name, direct=direct) for item in exported
-    ]
+    return package, [header_stem(package, item.name) for item in exported]
 
 
 def _write_meta(directory: Path, component, guid: str) -> None:
@@ -258,10 +252,10 @@ def test_link_and_execute(subject: str, tmp_path: Path) -> None:
         pytest.skip("g++ is not installed")
 
     source = _smoke_source(subject, tmp_path)
-    architecture, system, direct, exported = _identity(source)
+    architecture, exported = _identity(source)
     [component] = exported
-    stem = header_stem(architecture.package_name, component.name, direct=direct)
-    guid = component_guid(system.name, component.name, direct=direct)
+    stem = header_stem(architecture.package_name, component.name)
+    guid = resolve_guid(ExportIdentity(component.name))
 
     generated = tmp_path / "generated"
     accepted = tmp_path / "accepted"

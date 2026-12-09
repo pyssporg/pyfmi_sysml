@@ -8,13 +8,12 @@ units into one IR.  Keeping the packaging block here means ``build_one.py`` and
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
-from pyfmi_interop import build_model, package_fmu
+from pyfmi_interop import build_model, model_from_dict, package_fmu
 from pyfmi_interop.core import BuildConfig
-from pyfmi_interop.core import load_adapter_model, wire_model_from_adapter_json
-from pyfmi_interop.packaging import platform_binary_dir
 from pyfmi_sysml import (
     ParsedModel,
     fmu_units,
@@ -72,25 +71,6 @@ def package_psysml2(model_dir: str | Path, library: str | Path, fmu_path: str | 
     """Package a ``psysml2`` adapter tree exactly as the adapter example does."""
 
     directory = Path(model_dir)
-    payload = load_adapter_model(directory)
-    effective = wire_model_from_adapter_json(payload)
-    platform = platform_binary_dir()
-    extra = {
-        f"binaries/{platform}/wire.json": (directory / "wire.json").read_bytes()
-    }
-    proto = directory / f"{effective.name}.proto"
-    if proto.is_file():
-        extra[f"binaries/{platform}/{proto.name}"] = proto.read_bytes()
-    return package_fmu(
-        directory,
-        library,
-        fmu_path,
-        model=effective,
-        model_description=(
-            directory / effective.interface / "modelDescription.xml"
-        ).read_text(encoding="utf-8"),
-        model_json=(directory / "model.json").read_bytes(),
-        model_name=payload["model_name"],
-        extra_entries=extra,
-        include_schema=False,
-    )
+    payload = json.loads((directory / "model.json").read_text(encoding="utf-8"))
+    effective = model_from_dict(payload)
+    return package_fmu(directory, library, fmu_path, model=effective)

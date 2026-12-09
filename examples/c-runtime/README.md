@@ -15,7 +15,7 @@ Everything lands under the gitignored `build/examples/c-runtime/`:
 
 | Path | What |
 | --- | --- |
-| `Scale/modelDescription.xml` | the FMI XML, with a pinned generation time |
+| `modelDescription.xml` | the FMI XML, with a pinned generation time |
 | `Minimal_Scale_fmi.cpp` | the generated FMI 2.0 runtime |
 | `Minimal_Scale_hooks.h` | the hook seam the model implements |
 | `Minimal_Scale_model.cpp` | the example's model, copied over the failing stub |

@@ -229,12 +229,9 @@ def check_artifacts(
                 f"modelIdentifier {identifier!r} does not match binary stem "
                 f"{Path(binary).stem!r}"
             )
-        # A direct FMU model uses its bare definition name for modelName; a
-        # container root uses ``<system>.<component>``.
-        direct = document.model_name == identifier
-        expected_stem = (
-            identifier if direct else f"{package}_{identifier}"
-        )
+        # The component header stem is always ``<package>_<component>``; the
+        # model name is the component's own name, with no system scope.
+        expected_stem = f"{package}_{identifier}"
         if identifier is None or stem != expected_stem:
             raise ArtifactMismatch(
                 f"modelIdentifier {identifier!r} does not match the header "
@@ -380,7 +377,9 @@ def build_artifacts(directory: Path, subject: str) -> Artifacts:
             f"{subject} must export exactly one component, got {len(written)}"
         )
     description = written[0]
-    component = description.parent.name
+    component = ET.parse(description).getroot().find("CoSimulation").get(
+        "modelIdentifier"
+    )
 
     headers = generate_c_headers(source, directory / "headers")
     package = pycps_sysml.load(source).package_name

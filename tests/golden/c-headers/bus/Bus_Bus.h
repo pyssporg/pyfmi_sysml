@@ -3,9 +3,9 @@
 
 #include "Bus_InterfaceCommon.h"
 
-/* Generated interface for Bus.Bus. Do not edit manually. */
+/* Generated interface for Bus. Do not edit manually. */
 
-#define BUS_BUS_GUID "{40917e22-10b5-5f7c-b93d-8e8912196dc2}"
+#define BUS_BUS_GUID "{a3db1ffd-56e1-5ae5-a4e4-a4ef06da450b}"
 
 typedef enum Bus_Bus_ValueReference {
   BUS_BUS_VR_ACTUATION_CHANNEL_A = 0,
@@ -32,6 +32,36 @@ typedef enum Bus_Bus_ValueReference {
 
 enum { Bus_Bus_VrCount = 20 };
 
+typedef struct Bus_Bus_VrInfo {
+  unsigned int value_reference;
+  Bus_DataType type;
+  bool writable;
+} Bus_Bus_VrInfo;
+
+static const Bus_Bus_VrInfo Bus_Bus_VR_INFO[] = {
+  {BUS_BUS_VR_ACTUATION_CHANNEL_A, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_ACTUATION_CHANNEL_B, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_ACTUATION_CHANNEL_C, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_ORIENTATION_IN_ROLL, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_ORIENTATION_IN_PITCH, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_ORIENTATION_IN_YAW, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_POSITION_IN_X, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_POSITION_IN_Y, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_POSITION_IN_Z, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_SHARED_ROLL, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_SHARED_PITCH, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_SHARED_YAW, BUS_DATA_REAL, true},
+  {BUS_BUS_VR_ORIENTATION_OUT_ROLL, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_ORIENTATION_OUT_PITCH, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_ORIENTATION_OUT_YAW, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_POSITION_OUT_X, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_POSITION_OUT_Y, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_POSITION_OUT_Z, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_STATUS_SPEED, BUS_DATA_REAL, false},
+  {BUS_BUS_VR_STATUS_HEALTH, BUS_DATA_INTEGER, false},
+};
+enum { Bus_Bus_VrInfoCount = 20 };
+
 #ifdef __cplusplus
 #include <string>
 
@@ -46,6 +76,7 @@ struct Bus_Bus_Instance {
   Bus_StatusPacket status = {};
   /* Implementer-owned state; the runtime never reads or writes it. */
   void* user_data = nullptr;
+  void* runtime_context = nullptr;  /* Shell-owned; the runtime sets it, the model reads it. */
 };
 
 inline void Bus_Bus_initialize_vr_map(Bus_Bus_Instance* instance) {

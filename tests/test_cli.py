@@ -29,7 +29,7 @@ def test_model_description_subcommand(tmp_path: Path, capsys) -> None:
 
     assert main(["model-description", str(_source("sensor")), "-o", str(output)]) == 0
 
-    description = output / "Tank" / "modelDescription.xml"
+    description = output / "modelDescription.xml"
     assert description.is_file()
     assert '<CoSimulation modelIdentifier="Tank"' in description.read_text(
         encoding="utf-8"
@@ -46,7 +46,7 @@ def test_c_headers_subcommand(tmp_path: Path, capsys) -> None:
     component = output / "Controller_Controller.h"
     assert common.is_file()
     assert component.is_file()
-    assert "Controller_ValueReference" in component.read_text(encoding="utf-8")
+    assert "Controller_Controller_ValueReference" in component.read_text(encoding="utf-8")
     assert capsys.readouterr().out.splitlines() == [str(common), str(component)]
 
 
@@ -83,17 +83,16 @@ def test_generation_time_reproduces_the_golden_bytes(tmp_path: Path) -> None:
     assert main([*argv, "-o", str(first)]) == 0
     assert main([*argv, "-o", str(second)]) == 0
 
-    produced = first / "Tank" / "modelDescription.xml"
+    produced = first / "modelDescription.xml"
     golden = (
         GOLDEN_ROOT
         / "model-description"
         / "sensor"
-        / "Tank"
         / "modelDescription.xml"
     )
     assert produced.read_bytes() == golden.read_bytes()
     assert (
-        second / "Tank" / "modelDescription.xml"
+        second / "modelDescription.xml"
     ).read_bytes() == produced.read_bytes()
 
 
@@ -117,7 +116,7 @@ def test_component_filter_writes_one_file(tmp_path: Path) -> None:
     assert [
         path.relative_to(output).as_posix()
         for path in output.rglob("modelDescription.xml")
-    ] == ["Tank/modelDescription.xml"]
+    ] == ["modelDescription.xml"]
 
 
 @pytest.mark.parametrize(
@@ -139,7 +138,7 @@ def test_default_output_is_build(tmp_path: Path, monkeypatch) -> None:
 
     assert main(["model-description", str(_source("sensor"))]) == 0
 
-    assert (tmp_path / "build" / "Tank" / "modelDescription.xml").is_file()
+    assert (tmp_path / "build" / "modelDescription.xml").is_file()
 
 
 def test_missing_source_is_reported_without_a_traceback(

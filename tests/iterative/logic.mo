@@ -4,6 +4,6 @@ within GeneratedInterfaces;
 model Scaler
   extends Scaler_Interface;
 equation
-  limited.lower = min(raw.value*gain, 0.0);
-  limited.upper = max(raw.value*gain, 0.0);
+  limited.lower = min(raw*gain, 0.0);
+  limited.upper = max(raw*gain, 0.0);
 end Scaler;

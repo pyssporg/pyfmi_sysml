@@ -62,8 +62,8 @@ CONNECTORS = {
         "Status": ["Integer code;"],
         "Throttle": ["Real demand;", "Boolean enabled;"],
     },
-    "generator": {"RealSignal": ["Real value;"]},
-    "minimal": {"Signal": ["Real value;"]},
+    "generator": {},
+    "minimal": {},
     "sensor": {
         "LevelState": [
             "Real remaining;",
@@ -92,11 +92,8 @@ INSTANCES = {
         "output GeneratedInterfaces.Throttle throttle;",
         "output GeneratedInterfaces.Status status;",
     ],
-    "generator": ["output GeneratedInterfaces.RealSignal y;"],
-    "minimal": [
-        "input GeneratedInterfaces.Signal u;",
-        "output GeneratedInterfaces.Signal y;",
-    ],
+    "generator": [],
+    "minimal": [],
     "sensor": [
         "input GeneratedInterfaces.Rate supply;",
         "output GeneratedInterfaces.LevelState level;",
@@ -193,19 +190,16 @@ def test_within_is_configurable(subject: str, tmp_path: Path) -> None:
 
     _generate(subject, tmp_path / "named", within="Models.Sub")
     named = _texts(tmp_path / "named")
-    assert named["GeneratedInterfaces/package.mo"].splitlines()[0] == (
-        "within Models.Sub;"
-    )
-    assert named["GeneratedInterfaces/Interfaces.mo"].splitlines()[0] == (
+    root = "Models/Sub/GeneratedInterfaces"
+    assert named[f"{root}/package.mo"].splitlines()[0] == "within Models.Sub;"
+    assert named[f"{root}/Interfaces.mo"].splitlines()[0] == (
         "within Models.Sub.GeneratedInterfaces;"
     )
-    assert named[
-        "GeneratedInterfaces/GeneratedInterfaces.mo"
-    ].splitlines()[0] == "within Models.Sub.GeneratedInterfaces;"
-    for name, text in named.items():
-        if not name.endswith(".mo"):
-            continue
-        assert text.splitlines()[0] != default[name].splitlines()[0], name
+    assert named[f"{root}/GeneratedInterfaces.mo"].splitlines()[0] == (
+        "within Models.Sub.GeneratedInterfaces;"
+    )
+    assert named["Models/package.mo"].splitlines()[0] == "within ;"
+    assert named["Models/Sub/package.mo"].splitlines()[0] == "within Models;"
 
 
 @pytest.mark.parametrize("subject", SUBJECTS)
@@ -327,7 +321,7 @@ def test_a_parameter_keeps_its_authored_value_and_an_unbound_one_stays_open(
 
     assert "  parameter Real gain = 1.5;" in text
     assert "  parameter Real offset;" in text
-    assert "  input GeneratedInterfaces.Signal u;" in text
+    assert "  input Real u;" in text
 
 
 def test_the_model_scaffold_is_created_once_and_never_rewritten(
@@ -454,7 +448,7 @@ def test_openmodelica_builds_hand_written_logic_against_the_partial(
 model Scale
   extends Scale_Interface;
 equation
-  y.value = gain*u.value;
+  y = gain*u;
 end Scale;
 """,
         encoding="utf-8",

@@ -49,7 +49,7 @@ The example ships the completed model and copies it over the generated stub:
 model Scale
   extends Scale_Interface;
 equation
-  y.value = gain * u.value;
+  y = gain * u;
 end Scale;
 ```
 

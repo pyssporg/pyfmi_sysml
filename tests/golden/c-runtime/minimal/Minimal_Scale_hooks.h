@@ -7,6 +7,19 @@
 /* Model hooks for Minimal.Scale. Implemented in Minimal_Scale_model.cpp. */
 
 #ifdef __cplusplus
+struct Minimal_Scale_RuntimeContext {
+  const fmi2CallbackFunctions* callbacks;
+  const char* instance_name;
+  const bool* value_set;  /* length Minimal_Scale_VrCount; true = set since the last DoStep */
+};
+
+static inline Minimal_Scale_RuntimeContext* Minimal_Scale_context(
+    Minimal_Scale_Instance* instance) {
+  return static_cast<Minimal_Scale_RuntimeContext*>(instance->runtime_context);
+}
+#endif
+
+#ifdef __cplusplus
 extern "C" {
 #endif
 

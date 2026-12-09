@@ -3,7 +3,7 @@
 :func:`pyfmi_sysml.generate_modelica` writes a package whose ``Scale.mo``
 contains no equations, which is deliberate: the equation is the implementer's
 job, just like the C hooks. This script drops in the checked-in ``Scale.mo``
-(``y.value = gain * u.value``) and prints the package paths.
+(``y = gain * u``) and prints the package paths.
 
 Output lands under ``--out`` (default ``build/examples/modelica/``), which is
 gitignored when run from the workspace root.

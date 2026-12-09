@@ -144,7 +144,7 @@ def test_reduction_keeps_typed_starts(tmp_path: Path) -> None:
 
     reduction = to_reduction(source)
 
-    [component] = reduction.components
+    component = reduction.component
     starts = {
         variable.name: (variable.start, variable.start_text)
         for variable in component.variables
@@ -163,7 +163,7 @@ def test_reduction_keeps_authored_attributes(tmp_path: Path) -> None:
 
     reduction = to_reduction(source)
 
-    [component] = reduction.components
+    component = reduction.component
     assert component.attributes == (("tags", ("a", "b")), ("tag", None))
     [command] = component.ports
     assert command.attributes == (
@@ -173,16 +173,16 @@ def test_reduction_keeps_authored_attributes(tmp_path: Path) -> None:
     )
 
 
-def test_reduction_names_the_composition_root_and_package(tmp_path: Path) -> None:
-    """Drift caught: the consumer re-selects the system to name the artifact."""
+def test_reduction_names_the_component_and_package(tmp_path: Path) -> None:
+    """The model is the selected component, not the composition root."""
     source = tmp_path / "reduced.sysml"
     source.write_text(ATTR_MODEL, encoding="utf-8")
 
     reduction = to_reduction(source)
 
-    assert reduction.root == "Root"
+    assert reduction.component.name == "Controller"
     assert reduction.package == "Reduced"
-    assert reduction.identity.system == "Root"
+    assert reduction.identity.model_name == "Controller"
 
 
 ROOT_ATTR_MODEL = """package RootAttrs {
@@ -208,15 +208,15 @@ ROOT_ATTR_MODEL = """package RootAttrs {
 """
 
 
-def test_reduction_keeps_composition_root_attributes(tmp_path: Path) -> None:
-    """Drift caught: the consumer reads root attributes from the architecture."""
+def test_reduction_selects_the_component_not_the_root(tmp_path: Path) -> None:
+    """The container's attributes are not carried; the model is its leaf."""
     source = tmp_path / "root.sysml"
     source.write_text(ROOT_ATTR_MODEL, encoding="utf-8")
 
     reduction = to_reduction(source)
 
-    assert reduction.root == "Root"
-    assert reduction.attributes == (("rate_hz", 50.0), ("period_s", 0.02))
+    assert reduction.component.name == "Controller"
+    assert reduction.identity.model_name == "Controller"
 
 
 FAMILY_METADATA_MODEL = """package FamilyMetadata {
@@ -245,7 +245,7 @@ def test_family_metadata_is_never_a_signal_field(tmp_path: Path) -> None:
 
     reduction = to_reduction(source)
 
-    [component] = reduction.components
+    component = reduction.component
     [signal] = [port for port in component.ports if port.name == "y"]
     assert [field.name for field in signal.fields] == ["value"]
     assert "interop_meta" not in {variable.name for variable in component.variables}

@@ -155,18 +155,16 @@ def test_headers_match_golden(subject: str, tmp_path: Path) -> None:
 def test_text_builders_match_written_files(subject: str, tmp_path: Path) -> None:
     architecture = _loaded(subject)
     package = architecture.package_name
-    system = resolve_system(architecture)
-    direct = export_identity(architecture, system).direct
     exported = components(architecture)
     written = {path.name: _text(path) for path in _generated(subject, tmp_path)}
 
     assert written[common_header_name(package)] == interface_common_header(
-        package, exported
+        package, exported[0]
     )
     for item in exported:
         assert written[
-            component_header_name(package, item.name, direct=direct)
-        ] == component_header(package, item, direct=direct, system=system.name)
+            component_header_name(package, item.name)
+        ] == component_header(package, item, model_name=item.name)
 
 
 @pytest.mark.parametrize("subject", SUBJECTS)
@@ -185,12 +183,11 @@ def test_vr_enum_matches_component_variables(subject: str, tmp_path: Path) -> No
     written = _generated(subject, tmp_path)
     texts = {path.name: _text(path) for path in written}
 
-    direct = export_identity(architecture, resolve_system(architecture)).direct
     for item in components(architecture):
-        text = texts[component_header_name(package, item.name, direct=direct)]
+        text = texts[component_header_name(package, item.name)]
         entries = _vr_entries(text)
         stem = sanitize_identifier(
-            header_stem(package, item.name, direct=direct)
+            header_stem(package, item.name)
         )
 
         assert [value for _, value in entries] == [
@@ -210,9 +207,8 @@ def test_writability_follows_causality(subject: str, tmp_path: Path) -> None:
     written = _generated(subject, tmp_path)
     texts = {path.name: _text(path) for path in written}
 
-    direct = export_identity(architecture, resolve_system(architecture)).direct
     for item in components(architecture):
-        text = texts[component_header_name(package, item.name, direct=direct)]
+        text = texts[component_header_name(package, item.name)]
         entries = [label for label, _ in _vr_entries(text)]
         assignments = {
             match.group("entry"): (
@@ -225,7 +221,7 @@ def test_writability_follows_causality(subject: str, tmp_path: Path) -> None:
 
         assert list(assignments) == entries
         stem = sanitize_identifier(
-            header_stem(package, item.name, direct=direct)
+            header_stem(package, item.name)
         )
         for variable in item.variables:
             member, tag, writable = assignments[
@@ -246,16 +242,14 @@ def test_guid_macro_matches_model_description(
     """The header guid is the guid the modelDescription writes for the component."""
     architecture = _loaded(subject)
     package = architecture.package_name
-    system = resolve_system(architecture)
-    direct = export_identity(architecture, system).direct
     written = {path.name: _text(path) for path in _generated(subject, tmp_path)}
 
     expected = _model_description_guid(subject, tmp_path / "descriptions")
     for item in components(architecture):
-        name = component_header_name(package, item.name, direct=direct)
+        name = component_header_name(package, item.name)
         macro, guid = _guid_macro(written[name])
         stem = sanitize_identifier(
-            header_stem(package, item.name, direct=direct)
+            header_stem(package, item.name)
         )
         assert macro == f"{stem}_GUID"
         assert guid == expected
@@ -326,11 +320,10 @@ def test_headers_compile(subject: str, tmp_path: Path) -> None:
     architecture = _loaded(subject)
     package = architecture.package_name
     items = components(architecture)
-    direct = export_identity(architecture, resolve_system(architecture)).direct
 
     includes = "\n".join(f'#include "{name}"' for name in names)
     stems = [
-        header_stem(package, item.name, direct=direct) for item in items
+        header_stem(package, item.name) for item in items
     ]
     vr_counts = " + ".join(f"(int){stem}_VrCount" for stem in stems) or "0"
 
@@ -383,9 +376,9 @@ def test_guid_macro_follows_the_prefix_override(tmp_path: Path) -> None:
 
     macro, guid = _guid_macro(component)
     assert macro == "CUSTOM_SCALE_GUID"
-    # Frozen uuid5 over "pyssp_sysml2/Root/Scale"; the system scope is
-    # untouched by the prefix.
-    assert guid == "{1cd5dff9-41fe-5fdf-abd6-fe39bc507661}"
+    # Frozen uuid5 over the component's own name "Scale"; the prefix never
+    # touches the identity.
+    assert guid == "{f9f69d93-df75-5021-883a-efac00502b09}"
     assert guid == _model_description_guid("minimal", tmp_path / "descriptions")
 
 
@@ -413,48 +406,43 @@ def test_direct_fmu_model_is_the_export_unit(tmp_path: Path) -> None:
     ]
     assert [path.name for path in generate_c_headers(architecture, tmp_path)] == [
         "Generator_InterfaceCommon.h",
-        "Generator.h",
+        "Generator_Generator.h",
     ]
 
 
-def test_direct_fmu_model_header_is_not_doubled(tmp_path: Path) -> None:
-    """The package name is not repeated in the direct component header."""
+def test_direct_fmu_model_stem_is_package_component(tmp_path: Path) -> None:
+    """The component header follows the interface stem, not the old direct rule."""
     [common, component] = generate_c_headers(_loaded("generator"), tmp_path)
     text = _text(component)
 
     assert common.name == "Generator_InterfaceCommon.h"
-    assert component.name == "Generator.h"
-    assert "typedef enum Generator_ValueReference {" in text
-    assert "enum { Generator_VrCount = 3 };" in text
-    assert "struct Generator_Instance {" in text
-    assert "Generator_Generator" not in text
-    assert "Generator_Generator" not in _text(common)
+    assert component.name == "Generator_Generator.h"
+    assert "typedef enum Generator_Generator_ValueReference {" in text
+    assert "enum { Generator_Generator_VrCount = 3 };" in text
+    assert "struct Generator_Generator_Instance {" in text
 
 
-def test_guid_macro_direct_fmu_has_no_container_level(tmp_path: Path) -> None:
-    """A direct FMU guid key is ``pyssp_sysml2/<definition>``, like the XML."""
+def test_guid_macro_direct_fmu_is_the_bare_component(tmp_path: Path) -> None:
+    """The guid key is the component's own name, with no container level."""
     [common, component] = generate_c_headers(_loaded("generator"), tmp_path)
     text = _text(component)
 
     macro, guid = _guid_macro(text)
-    assert macro == "GENERATOR_GUID"
-    # Frozen uuid5 over "pyssp_sysml2/Generator": the direct key has no
-    # container level.
-    assert guid == "{eca0627b-dad2-5d71-90b2-e450ef615122}"
+    assert macro == "GENERATOR_GENERATOR_GUID"
+    assert guid == "{7f7f9f83-5b79-5d59-8c71-aae84f8de4ac}"
     assert guid == _model_description_guid("generator", tmp_path / "descriptions")
 
 
-def test_guid_macro_composition_nested_uses_the_system_scope(
+def test_guid_macro_composition_nested_uses_the_component_name(
     tmp_path: Path,
 ) -> None:
-    """A container root scopes the guid key by its system name, like the XML."""
+    """A container selects its leaf; the guid key is the leaf's own name."""
     [common, component] = generate_c_headers(_loaded("controller"), tmp_path)
     text = _text(component)
 
     macro, guid = _guid_macro(text)
     assert macro == "CONTROLLER_CONTROLLER_GUID"
-    # Frozen uuid5 over "pyssp_sysml2/ControllerComposition/Controller".
-    assert guid == "{64044cfb-9f40-5998-99f1-6652e4828def}"
+    assert guid == "{392fd5bc-f177-5f54-9443-620c57c2d489}"
     assert guid == _model_description_guid("controller", tmp_path / "descriptions")
 
 
@@ -509,8 +497,8 @@ def test_shared_fmu_base_is_not_an_export_candidate(tmp_path: Path) -> None:
 
     assert system.name == "Leaf"
     assert [item.name for item in components(loaded)] == ["Leaf"]
-    # The direct leaf names itself; the base never reached selection.
-    assert export_identity(loaded, system).model_name("Leaf") == "Leaf"
+    # The leaf names itself; the base never reached selection.
+    assert export_identity(components(loaded)[0]).model_name == "Leaf"
     # An explicit composition may still name the shared base.
     assert resolve_system(loaded, composition="FmuInterop").name == "FmuInterop"
 
@@ -547,7 +535,7 @@ def test_included_fmu_definition_is_an_export_candidate(tmp_path: Path) -> None:
 
     assert system.name == "Leaf"
     assert [item.name for item in components(loaded)] == ["Leaf"]
-    assert export_identity(loaded, system).model_name("Leaf") == "Leaf"
+    assert export_identity(components(loaded)[0]).model_name == "Leaf"
 
 
 def test_sibling_leaves_of_a_shared_base_still_need_a_name(

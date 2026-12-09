@@ -83,7 +83,6 @@ def test_wrappers_forward_includes_to_the_load(tmp_path: Path, wrapper) -> None:
 
     assert written
     assert all(Path(path).is_file() for path in written)
-    assert any("Leaf" in path.as_posix() for path in out.rglob("*"))
 
 
 @pytest.mark.parametrize("wrapper", WRAPPERS)
@@ -127,7 +126,7 @@ def test_to_reduction_accepts_includes_and_refuses_a_replay(tmp_path: Path) -> N
 
     reduction = to_reduction(app, includes=[library, core_definitions()])
 
-    assert [component.name for component in reduction.components] == ["Leaf"]
+    assert reduction.component.name == "Leaf"
     with pytest.raises(ValueError, match="already fixes composition"):
         to_reduction(reduction, includes=[core_definitions()])
 
@@ -173,7 +172,7 @@ def test_cli_include_is_repeatable(tmp_path: Path) -> None:
         == 0
     )
 
-    document = (out / "Leaf" / "modelDescription.xml").read_text(encoding="utf-8")
+    document = (out / "modelDescription.xml").read_text(encoding="utf-8")
     assert 'modelName="Leaf"' in document
 
 
@@ -186,7 +185,7 @@ def test_cli_core_definitions_is_include_sugar(tmp_path: Path) -> None:
         == 0
     )
 
-    assert (out / "Scale" / "modelDescription.xml").is_file()
+    assert (out / "modelDescription.xml").is_file()
 
 
 def test_cli_sugar_appends_after_explicit_includes(tmp_path: Path) -> None:

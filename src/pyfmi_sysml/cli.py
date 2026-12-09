@@ -184,6 +184,11 @@ def _configure_modelica(parser: argparse.ArgumentParser) -> None:
     _add_composition(parser)
     _add_includes(parser)
     parser.add_argument(
+        "--component",
+        metavar="NAME",
+        help="Restrict the output to one exported component.",
+    )
+    parser.add_argument(
         "--package",
         metavar="NAME",
         default=DEFAULT_PACKAGE,
@@ -246,6 +251,7 @@ def _run_modelica(args: argparse.Namespace) -> int:
         package=args.package,
         within=args.within,
         composition=args.composition,
+        component=args.component,
         includes=_includes(args),
     )
     _print_paths(written)
@@ -261,9 +267,9 @@ def _print_paths(written: list) -> None:
 COMMANDS: tuple[Command, ...] = (
     Command(
         name="model-description",
-        help="Write modelDescription.xml per component.",
+        help="Write modelDescription.xml for the selected component.",
         description=(
-            "Write modelDescription.xml per component to an output directory."
+            "Write modelDescription.xml for the selected component to an output directory."
         ),
         configure=_configure_model_description,
         handler=_run_model_description,

@@ -19,7 +19,8 @@ from pyssp_standard.standard.fmi2.validation import Fmi2ModelDescriptionValidato
 
 from conftest import GENERATION_TIME, GOLDEN_ROOT, load_fixture
 from golden_utils import assert_golden_text
-from pyfmi_interfaces.core.identity import component_guid, format_generation_time
+from pyfmi_interfaces.core import ExportIdentity
+from pyfmi_interfaces.core.identity import format_generation_time, resolve_guid
 from pyfmi_interfaces.model_description.document import (
     model_description_document,
     render_model_description,
@@ -37,9 +38,9 @@ CODEC = Fmi2ModelDescriptionXmlCodec()
 #: Fixture subjects; each has exactly one exported component.
 SUBJECTS = ("minimal", "sensor", "controller", "bus", "generator")
 
-#: ``component_guid("ControllerComposition", "Controller")``, computed by the
-#: test from ``uuid5(NAMESPACE_URL, "pyssp_sysml2/<composition>/<component>")``.
-CONTROLLER_GUID = "{64044cfb-9f40-5998-99f1-6652e4828def}"
+#: ``resolve_guid(ExportIdentity("Controller"))``: the component's own name,
+#: with no composition prefix.
+CONTROLLER_GUID = "{392fd5bc-f177-5f54-9443-620c57c2d489}"
 
 CASE_HEADINGS = (
     "# Case:",
@@ -291,42 +292,30 @@ def test_another_generation_time_changes_only_the_timestamp(
 
 
 def test_controller_guid_is_pinned(tmp_path: Path) -> None:
-    """``guid`` is ``uuid5(NAMESPACE_URL, "pyssp_sysml2/<composition>/<name>")``.
+    """``guid`` is ``uuid5(NAMESPACE_URL, "<component name>")``.
 
-    Computed here from the frozen namespace string, so a namespace, input, or
-    formatting change fails instead of silently regenerating every guid.
+    The composition is not part of the identity.  Computed here from the frozen
+    namespace string, so a namespace, input, or formatting change fails instead
+    of silently regenerating every guid.
     """
-    expected = (
-        "{"
-        + str(
-            uuid.uuid5(
-                uuid.NAMESPACE_URL,
-                "pyssp_sysml2/ControllerComposition/Controller",
-            )
-        )
-        + "}"
-    )
+    expected = "{" + str(uuid.uuid5(uuid.NAMESPACE_URL, "Controller")) + "}"
 
     [path] = _generate("controller", tmp_path)
 
     assert CODEC.parse(_read(path)).guid == expected
-    assert component_guid("ControllerComposition", "Controller") == expected
+    assert resolve_guid(ExportIdentity("Controller")) == expected
     assert expected == CONTROLLER_GUID
 
 
 def test_direct_fmu_model_identity_is_the_bare_name(tmp_path: Path) -> None:
     """A marked definition is its own component; no container level is added."""
-    expected = (
-        "{"
-        + str(uuid.uuid5(uuid.NAMESPACE_URL, "pyssp_sysml2/Generator"))
-        + "}"
-    )
+    expected = "{" + str(uuid.uuid5(uuid.NAMESPACE_URL, "Generator")) + "}"
 
     [path] = _generate("generator", tmp_path)
 
     document = CODEC.parse(_read(path))
 
-    assert path.parent.name == "Generator"
+    assert path.name == "modelDescription.xml"
     assert document.model_name == "Generator"
     assert document.capabilities is not None
     assert document.capabilities.model_identifier == "Generator"
@@ -339,7 +328,6 @@ def test_controller_variable_summary_is_exact() -> None:
 
     document = model_description_document(
         to_reduction(architecture),
-        "Controller",
         generation_time=GENERATION_TIME,
     )
 
@@ -573,16 +561,26 @@ def test_naive_generation_time_is_refused(tmp_path: Path) -> None:
         )
 
 
-def test_output_layout_is_sorted_by_component_name(tmp_path: Path) -> None:
+def test_several_components_require_a_selection(tmp_path: Path) -> None:
+    source = _write_model(tmp_path, PAIR_MODEL)
+
+    with pytest.raises(ValueError, match="pass component="):
+        generate_model_description(
+            source,
+            tmp_path / "out",
+            generation_time=GENERATION_TIME,
+        )
+
     written = generate_model_description(
-        _write_model(tmp_path, PAIR_MODEL),
-        tmp_path / "out",
+        source,
+        tmp_path / "alpha",
+        component="Alpha",
         generation_time=GENERATION_TIME,
     )
 
     assert [
-        path.relative_to(tmp_path / "out").as_posix() for path in written
-    ] == ["Alpha/modelDescription.xml", "Zulu/modelDescription.xml"]
+        path.relative_to(tmp_path / "alpha").as_posix() for path in written
+    ] == ["modelDescription.xml"]
 
 
 def test_component_filter_selects_one_and_refuses_an_unknown(tmp_path: Path) -> None:
@@ -590,26 +588,23 @@ def test_component_filter_selects_one_and_refuses_an_unknown(tmp_path: Path) -> 
 
     assert [
         path.relative_to(tmp_path / "selected").as_posix() for path in written
-    ] == ["Controller/modelDescription.xml"]
+    ] == ["modelDescription.xml"]
 
-    with pytest.raises(ValueError, match="No exported component named 'Missing'"):
+    with pytest.raises(ValueError, match="no exported component named 'Missing'"):
         _generate("controller", tmp_path / "missing", component="Missing")
 
 
 def test_document_round_trips_through_the_codec() -> None:
     architecture = load_fixture("applied")
     reduction = to_reduction(architecture)
-    component = components(architecture)[0]
 
     document = model_description_document(
         reduction,
-        component,
         generation_time=GENERATION_TIME,
     )
     parsed = CODEC.parse(
         render_model_description(
             reduction,
-            component,
             generation_time=GENERATION_TIME,
         )
     )
@@ -656,15 +651,9 @@ def test_golden_model_description(subject: str, tmp_path: Path) -> None:
 
     assert len(written) == 1
     [path] = written
-    assert path.parent.parent == tmp_path
+    assert path.parent == tmp_path
 
-    golden = (
-        GOLDEN_ROOT
-        / "model-description"
-        / subject
-        / path.parent.name
-        / path.name
-    )
+    golden = GOLDEN_ROOT / "model-description" / subject / path.name
     assert_golden_text(golden, _read(path))
 
 

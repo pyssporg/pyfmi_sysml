@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<fmiModelDescription fmiVersion="2.0" modelName="SensorComposition.Tank" guid="{25dea124-0dbb-5ba3-b000-54cbbd00f846}" generationTool="pyfmi_interfaces tooling" generationDateAndTime="2026-01-01T00:00:00Z" variableNamingConvention="structured">
+<fmiModelDescription fmiVersion="2.0" modelName="Tank" guid="{d3c51802-afb6-5981-9acf-6f165676a6da}" generationTool="pyfmi_interfaces tooling" generationDateAndTime="2026-01-01T00:00:00Z" variableNamingConvention="structured">
   <CoSimulation modelIdentifier="Tank" />
   <ModelVariables>
     <ScalarVariable name="capacity" valueReference="0" causality="parameter" variability="fixed">

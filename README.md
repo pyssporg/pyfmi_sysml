@@ -8,7 +8,8 @@ SysML ingestion for the FMI interface generators. Contributors read
 the parser-free `Reduction` defined by `pyfmi_interfaces`, and calls that
 package's emitters. It also owns the interop adapter flow: `parse` extracts
 attribute values from the reduction and maps them to a `ModelSpec`, and
-`generate_adapter` emits the adapter tree through interop's public writer.
+`generate_adapter` emits the generated model tree through interop's public
+`generate_model`.
 `load_with_interop` and the `PyfmiInterop` include policy live here, not in the
 vocabulary package. The FMI interface model, its emitters, and `pyfmi package`
 live in `pyfmi_interfaces`; `pyfmi_interop` owns the protobuf `ModelSpec` and the
@@ -30,7 +31,7 @@ python3 -m venv venv
 
 `pyfmi-sysml` has four source-taking commands:
 
-- `model-description` — write `modelDescription.xml` per component
+- `model-description` — write `<out>/modelDescription.xml` for the selected component
 - `c-headers` — write the C interface headers
 - `c-runtime` — write the C headers and the C++17 FMI runtime
 - `modelica` — write the Modelica interface package
@@ -74,7 +75,7 @@ target = generate_adapter(parsed, "build/adapter")
 ```
 
 Also exported: `load_model`, `load_architecture`, `model_from_architecture`,
-`model_from_sysml`, `ParsedModel`, `adapter_from_reduction`,
+`model_from_sysml`, `ParsedModel`,
 `interop_definitions`, `load_with_interop`, `DEFAULT_STEP_SIZE_S`, and
 `DEFAULT_STRING_CAPACITY`.
 

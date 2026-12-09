@@ -1,10 +1,10 @@
 """End-to-end UDP exchange: one part definition, a sender and a receiver FMU.
 
-The test drives two separately built adapter models as two processes: a sender
-that publishes the scenario on its input value references and a receiver that
-applies the frame to its output value references.  The receiver view flips the
-authored causality so the same interface is consumed; name, value references,
-data types, step size and therefore the wire model id stay identical.
+The test drives two separately built models from one interface as two
+processes.  The sender publishes the scenario on its input value references;
+the receiver differs only by ``BuildConfig(role="receiver")`` and copies the
+decoded FMI inputs back into its shell.  Both endpoints carry the same spec, so
+names, value references, data types, step size, and the wire model id match.
 
 A raw ``payload_format`` mismatch is injected from Python and must be dropped:
 the receiver keeps the values it had after the good exchange.
@@ -20,17 +20,15 @@ import subprocess
 import textwrap
 import time
 import xml.etree.ElementTree as ET
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from conftest import compile_runner, free_udp_port, skip_reason
 
-from pyfmi_interop import wire
+from pyfmi_interop import model_from_dict, wire
 from pyfmi_interop.builder import build_model
 from pyfmi_interop.codegen import generate_model
 from pyfmi_interop.core import BuildConfig
-from pyfmi_interop.ir import Direction
 from pyfmi_interop.serialization import packed
 
 pytestmark = [pytest.mark.cpp, pytest.mark.system, pytest.mark.sysml]
@@ -86,6 +84,7 @@ _RUNNER = textwrap.dedent(
     struct RealArg { fmi2ValueReference vr; fmi2Real value; };
     struct IntArg { fmi2ValueReference vr; fmi2Integer value; };
     struct BoolArg { fmi2ValueReference vr; fmi2Boolean value; };
+    struct StringArg { fmi2ValueReference vr; std::string value; };
 
     void logger(fmi2ComponentEnvironment, fmi2String instance, fmi2Status,
                 fmi2String category, fmi2String message, ...) {
@@ -155,6 +154,7 @@ _RUNNER = textwrap.dedent(
         std::vector<RealArg> set_real;
         std::vector<IntArg> set_int;
         std::vector<BoolArg> set_bool;
+        std::vector<StringArg> set_string;
         std::vector<RealArg> get_real;
         std::vector<IntArg> get_int;
         std::vector<BoolArg> get_bool;
@@ -209,6 +209,17 @@ _RUNNER = textwrap.dedent(
                 }
                 item.value = value != 0.0 ? fmi2True : fmi2False;
                 set_bool.push_back(item);
+            } else if (arg == "--set-string") {
+                StringArg item{};
+                const std::string text = next("--set-string");
+                const std::size_t equals = text.find('=');
+                if (equals == std::string::npos) {
+                    fail("bad --set-string");
+                }
+                item.vr = static_cast<fmi2ValueReference>(
+                    std::strtoul(text.substr(0, equals).c_str(), nullptr, 10));
+                item.value = text.substr(equals + 1);
+                set_string.push_back(item);
             } else if (arg == "--get-real") {
                 RealArg item{};
                 item.vr = static_cast<fmi2ValueReference>(
@@ -265,6 +276,11 @@ _RUNNER = textwrap.dedent(
         for (const BoolArg& item : set_bool) {
             fmi2ValueReference vr = item.vr;
             expect(fmi2SetBoolean(component, &vr, 1, &item.value), "fmi2SetBoolean");
+        }
+        for (const StringArg& item : set_string) {
+            fmi2ValueReference vr = item.vr;
+            const char* value = item.value.c_str();
+            expect(fmi2SetString(component, &vr, 1, &value), "fmi2SetString");
         }
         expect(fmi2ExitInitializationMode(component), "fmi2ExitInitializationMode");
         if (ready_after_exit && !ready_file.empty()) {
@@ -339,28 +355,20 @@ def source_model(tmp_path_factory):
     return sysml.load_model(source, name="ExchangeModel")
 
 
-def _receiver_view(model):
-    """Same interface, consumed: every authored direction is flipped."""
-
-    def flip(direction: Direction) -> Direction:
-        if direction is Direction.INPUT:
-            return Direction.OUTPUT
-        if direction is Direction.OUTPUT:
-            return Direction.INPUT
-        return direction
-
-    return replace(
-        model,
-        signals=tuple(
-            replace(signal, direction=flip(signal.direction))
-            for signal in model.signals
-        ),
-    )
-
-
 def _wire_signals(model_dir: Path) -> tuple[dict, list[dict]]:
     document = json.loads((model_dir / "wire.json").read_text(encoding="utf-8"))
     return document, document["signals"]
+
+
+def _model_document(model_dir: Path) -> dict:
+    return json.loads((model_dir / "model.json").read_text(encoding="utf-8"))
+
+
+def _vrs(document: dict) -> dict[str, int]:
+    return {
+        signal["name"]: signal["fmi_value_reference"]
+        for signal in document["signals"]
+    }
 
 
 def _scenario(signals: list[dict], direction: str) -> dict[str, object]:
@@ -380,7 +388,9 @@ def _scenario(signals: list[dict], direction: str) -> dict[str, object]:
     return values
 
 
-def _setter_args(signals: list[dict], values: dict[str, object]) -> list[str]:
+def _setter_args(
+    signals: list[dict], values: dict[str, object], vrs: dict[str, int]
+) -> list[str]:
     args: list[str] = []
     for signal in signals:
         if signal["name"] not in values:
@@ -392,11 +402,11 @@ def _setter_args(signals: list[dict], values: dict[str, object]) -> list[str]:
             "string": "--set-real",
         }[signal["data_type"]]
         value = values[signal["name"]]
-        args.extend([flag, f"{signal['id']}={value}"])
+        args.extend([flag, f"{vrs[signal['name']]}={value}"])
     return args
 
 
-def _getter_args(signals: list[dict]) -> list[str]:
+def _getter_args(signals: list[dict], vrs: dict[str, int]) -> list[str]:
     args: list[str] = []
     for signal in signals:
         flag = {
@@ -405,7 +415,7 @@ def _getter_args(signals: list[dict]) -> list[str]:
             "boolean": "--get-bool",
             "string": "--get-real",
         }[signal["data_type"]]
-        args.extend([flag, str(signal["id"])])
+        args.extend([flag, str(vrs[signal["name"]])])
     return args
 
 
@@ -460,11 +470,10 @@ def _wait_for(path: Path, process: subprocess.Popen, timeout: float = 30.0) -> N
 
 
 def _run_exchange(model, tmp_path: Path, serialization: str) -> None:
-    receiver_view = _receiver_view(model)
     sender_dir = tmp_path / f"sender_{serialization}"
     receiver_dir = tmp_path / f"receiver_{serialization}"
     sender_library = _build_model(model, sender_dir, "sender", serialization)
-    receiver_library = _build_model(receiver_view, receiver_dir, "receiver", serialization)
+    receiver_library = _build_model(model, receiver_dir, "receiver", serialization)
     sender_runner = compile_runner(sender_dir, sender_library, _RUNNER)
     receiver_runner = compile_runner(receiver_dir, receiver_library, _RUNNER)
 
@@ -472,28 +481,35 @@ def _run_exchange(model, tmp_path: Path, serialization: str) -> None:
     receiver_wire, receiver_signals = _wire_signals(receiver_dir)
     assert sender_wire["model_id"] == receiver_wire["model_id"]
 
+    sender_model = _model_document(sender_dir)
+    receiver_model = _model_document(receiver_dir)
+    sender_vrs = _vrs(sender_model)
+    receiver_vrs = _vrs(receiver_model)
+    guid = sender_model["guid"]
+
+    # Both endpoints carry the same interface; only the role differs.  The
+    # receiver role copies the decoded FMI inputs back into its shell, so the
+    # signals it receives are its inputs.
     inputs = [item for item in sender_signals if item["direction"] == "input"]
-    outputs = [item for item in receiver_signals if item["direction"] == "output"]
-    assert [item["name"] for item in inputs] == [item["name"] for item in outputs]
+    received = [item for item in receiver_signals if item["direction"] == "input"]
+    assert [item["name"] for item in inputs] == [
+        item["name"] for item in received
+    ]
     scenario = _scenario(sender_signals, "input")
 
     port = free_udp_port()
-    base_env = {
-        key: value
-        for key, value in os.environ.items()
-        if key not in {"PYFMI_INTEROP_TRANSPORT", "PYFMI_INTEROP_TRANSPORT_ENDPOINT"}
-    }
+    base_env = dict(os.environ)
 
     ready = tmp_path / "ready"
     sender_done = tmp_path / "sender_done"
     phase1 = tmp_path / "phase1"
     poison_done = tmp_path / "poison_done"
 
-    receiver_env = dict(base_env)
-    receiver_env["PYFMI_INTEROP_TRANSPORT"] = f"udp://127.0.0.1:{port}"
     receiver_process = _start(
         [
             str(receiver_runner),
+            "--guid",
+            str(guid),
             "--ready-file",
             str(ready),
             # The transport binds when Initialization Mode is left, so the
@@ -510,21 +526,34 @@ def _run_exchange(model, tmp_path: Path, serialization: str) -> None:
             str(poison_done),
             "--steps2",
             "20",
-            *_getter_args(outputs),
+            "--set-string",
+            f"{receiver_vrs['transport']}=udp",
+            "--set-string",
+            f"{receiver_vrs['local_address']}=127.0.0.1:{port}",
+            *_getter_args(received, receiver_vrs),
         ],
-        receiver_env,
+        base_env,
     )
 
     try:
         _wait_for(ready, receiver_process)
 
-        sender_env = dict(base_env)
-        sender_env["PYFMI_INTEROP_TRANSPORT"] = (
-            f"udp://127.0.0.1:0?peer=127.0.0.1:{port}"
-        )
         sender_process = _start(
-            [str(sender_runner), "--steps", "20", *_setter_args(inputs, scenario)],
-            sender_env,
+            [
+                str(sender_runner),
+                "--guid",
+                str(guid),
+                "--steps",
+                "20",
+                "--set-string",
+                f"{sender_vrs['transport']}=udp",
+                "--set-string",
+                f"{sender_vrs['local_address']}=127.0.0.1:0",
+                "--set-string",
+                f"{sender_vrs['peer_address']}=127.0.0.1:{port}",
+                *_setter_args(inputs, scenario, sender_vrs),
+            ],
+            base_env,
         )
         sender_out, sender_err = sender_process.communicate(timeout=30)
         assert sender_process.returncode == 0, sender_out + sender_err
@@ -540,9 +569,10 @@ def _run_exchange(model, tmp_path: Path, serialization: str) -> None:
             if serialization == "protobuf"
             else wire.PayloadFormat.PROTOBUF
         )
+        resolved = model_from_dict(sender_model)
         poison = wire.encode(
-            receiver_view,
-            packed.encode(receiver_view),
+            resolved,
+            packed.encode(resolved),
             instance=99,
             sequence=1,
             timestamp_ns=0,
@@ -563,10 +593,10 @@ def _run_exchange(model, tmp_path: Path, serialization: str) -> None:
     phases = _parse(receiver_out)
     first = phases["P1"]
     second = phases["P2"]
-    assert len(first) == len(outputs)
+    assert len(first) == len(received)
 
-    for signal in outputs:
-        key = (signal["data_type"], signal["id"])
+    for signal in received:
+        key = (signal["data_type"], receiver_vrs[signal["name"]])
         expected = scenario[signal["name"]]
         assert first[key] == expected, (
             signal["name"], first[key], expected, receiver_err)
@@ -620,7 +650,7 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
     sender_library = _build_psysml2(parsed, sender_dir, "sender", serialization)
     receiver_runner = compile_runner(receiver_dir, receiver_library, _RUNNER)
     sender_runner = compile_runner(sender_dir, sender_library, _RUNNER)
-    description = next(receiver_dir.glob("*/modelDescription.xml"))
+    description = receiver_dir / "modelDescription.xml"
     guid = ET.parse(description).getroot().attrib["guid"]
 
     sender_wire = json.loads((sender_dir / "wire.json").read_text(encoding="utf-8"))
@@ -635,9 +665,12 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
             (receiver_dir / "model.json").read_text(encoding="utf-8")
         )["signals"]
     }
-    demand = by_name["command.demand"]
-    mode = by_name["command.mode"]
-    enabled = by_name["command.enabled"]
+    demand = by_name["command.demand"]["fmi_value_reference"]
+    mode = by_name["command.mode"]["fmi_value_reference"]
+    enabled = by_name["command.enabled"]["fmi_value_reference"]
+    transport = by_name["transport"]["fmi_value_reference"]
+    local_address = by_name["local_address"]["fmi_value_reference"]
+    peer_address = by_name["peer_address"]["fmi_value_reference"]
 
     port = free_udp_port()
     base_env = {
@@ -650,7 +683,6 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
     sender_done = tmp_path / "psysml2_sender_done"
 
     receiver_env = dict(base_env)
-    receiver_env["PYFMI_INTEROP_TRANSPORT"] = f"udp://127.0.0.1:{port}"
     receiver_process = _start(
         [
             str(receiver_runner),
@@ -663,12 +695,16 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
             str(sender_done),
             "--steps",
             "1",
+            "--set-string",
+            f"{transport}=udp",
+            "--set-string",
+            f"{local_address}=127.0.0.1:{port}",
             "--get-real",
-            str(demand["value_reference"]),
+            str(demand),
             "--get-int",
-            str(mode["value_reference"]),
+            str(mode),
             "--get-bool",
-            str(enabled["value_reference"]),
+            str(enabled),
         ],
         receiver_env,
     )
@@ -676,9 +712,6 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
     try:
         _wait_for(ready, receiver_process)
         sender_env = dict(base_env)
-        sender_env["PYFMI_INTEROP_TRANSPORT"] = (
-            f"udp://127.0.0.1:0?peer=127.0.0.1:{port}"
-        )
         sender_process = _start(
             [
                 str(sender_runner),
@@ -686,12 +719,18 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
                 guid,
                 "--steps",
                 "20",
+                "--set-string",
+                f"{transport}=udp",
+                "--set-string",
+                f"{local_address}=127.0.0.1:0",
+                "--set-string",
+                f"{peer_address}=127.0.0.1:{port}",
                 "--set-real",
-                f"{demand['value_reference']}=12.5",
+                f"{demand}=12.5",
                 "--set-int",
-                f"{mode['value_reference']}=7",
+                f"{mode}=7",
                 "--set-bool",
-                f"{enabled['value_reference']}=1",
+                f"{enabled}=1",
             ],
             sender_env,
         )
@@ -707,12 +746,9 @@ def _run_psysml2_exchange(tmp_path: Path, serialization: str) -> None:
 
     phases = _parse(receiver_out)
     first = phases["P1"]
-    assert first[("real", demand["value_reference"])] == 12.5, (
-        receiver_out,
-        receiver_err,
-    )
-    assert first[("integer", mode["value_reference"])] == 7
-    assert first[("boolean", enabled["value_reference"])] is True
+    assert first[("real", demand)] == 12.5, (receiver_out, receiver_err)
+    assert first[("integer", mode)] == 7
+    assert first[("boolean", enabled)] is True
 
 
 @pytest.mark.skipif(_SKIP is not None, reason=_SKIP or "")

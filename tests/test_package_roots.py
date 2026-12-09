@@ -71,13 +71,13 @@ def test_artifacts_carry_no_package_qualifier(architecture, tmp_path):
 
     assert "::" not in "".join(path.as_posix() for path in paths)
     assert [path.relative_to(tmp_path).as_posix() for path in paths] == [
-        "modelDescription/Leaf/modelDescription.xml",
+        "modelDescription/modelDescription.xml",
         "headers/Packages_InterfaceCommon.h",
         "headers/Packages_Leaf.h",
     ]
 
     xml = written[0].read_text(encoding="utf-8")
-    assert 'modelName="PackagesComposition.Leaf"' in xml
+    assert 'modelName="Leaf"' in xml
     assert 'modelIdentifier="Leaf"' in xml
     assert "::" not in xml
 

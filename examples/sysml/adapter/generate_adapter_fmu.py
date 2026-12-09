@@ -20,19 +20,14 @@ import argparse
 import json
 from pathlib import Path
 
-from pyfmi_interop import build_model, package_fmu
-from pyfmi_interop.core import (
-    BuildConfig,
-    load_adapter_model,
-    wire_model_from_adapter_json,
-)
-from pyfmi_interop.packaging import platform_binary_dir
+from pyfmi_interop import build_model, model_from_dict, package_fmu
+from pyfmi_interop.core import BuildConfig
 from pyfmi_sysml import generate_adapter, parse
 from pyssp_sysml_definitions import core_definitions
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 DEFAULT_SYSML = EXAMPLE_DIR / "actuator_link.sysml"
-DEFAULT_NAME = "ActuatorLinkAdapter"
+DEFAULT_NAME = "ActuatorLink"
 DEFAULT_OUT = Path("build") / "examples" / "sysml" / "adapter"
 
 
@@ -75,36 +70,15 @@ def main(argv: list[str] | None = None) -> int:
     # 3. C++ sources -> shared library (links runtime and transport archives).
     library = build_model(model_dir, build_dir=build_dir)
 
-    payload = load_adapter_model(model_dir)
-    effective = wire_model_from_adapter_json(payload)
-    platform = platform_binary_dir()
-    extra = {f"binaries/{platform}/wire.json": (model_dir / "wire.json").read_bytes()}
-    proto = model_dir / f"{effective.name}.proto"
-    if proto.is_file():
-        extra[f"binaries/{platform}/{proto.name}"] = proto.read_bytes()
+    payload = json.loads((model_dir / "model.json").read_text(encoding="utf-8"))
+    effective = model_from_dict(payload)
 
     # 4. Library and descriptor -> deterministic FMI 2.0 archive.
-    fmu_path = out_root / f"{_fmu_name(model_dir)}.fmu"
-    package_fmu(
-        model_dir,
-        library,
-        fmu_path,
-        model=effective,
-        model_description=(
-            model_dir / effective.interface / "modelDescription.xml"
-        ).read_text(encoding="utf-8"),
-        model_json=(model_dir / "model.json").read_bytes(),
-        model_name=payload["model_name"],
-        extra_entries=extra,
-        include_schema=False,
-    )
+    fmu_path = out_root / f"{effective.name}.fmu"
+    package_fmu(model_dir, library, fmu_path, model=effective)
     print(fmu_path)
     return 0
 
-
-def _fmu_name(model_dir: Path) -> str:
-    payload = json.loads((model_dir / "model.json").read_text(encoding="utf-8"))
-    return str(payload["name"])
 
 
 if __name__ == "__main__":

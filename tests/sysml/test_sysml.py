@@ -254,7 +254,7 @@ def test_parsed_model_carries_the_selected_unit_and_the_upstream_reduction(
     assert len(reductions) == 1
     assert parsed.unit == "ActuatorLink"
     assert isinstance(parsed.reduction, Reduction)
-    assert parsed.reduction.root == "ActuatorLink"
+    assert parsed.reduction.component.name == "ActuatorLink"
 
 
 def test_single_parse_then_adapter_generation_never_reloads(tmp_path, monkeypatch):

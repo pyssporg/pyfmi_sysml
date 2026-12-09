@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<fmiModelDescription fmiVersion="2.0" modelName="Root.Scale" guid="{1cd5dff9-41fe-5fdf-abd6-fe39bc507661}" generationTool="pyfmi_interfaces tooling" generationDateAndTime="2026-01-01T00:00:00Z" variableNamingConvention="structured">
+<fmiModelDescription fmiVersion="2.0" modelName="Scale" guid="{f9f69d93-df75-5021-883a-efac00502b09}" generationTool="pyfmi_interfaces tooling" generationDateAndTime="2026-01-01T00:00:00Z" variableNamingConvention="structured">
   <CoSimulation modelIdentifier="Scale" />
   <ModelVariables>
     <ScalarVariable name="gain" valueReference="0" causality="parameter" variability="fixed">

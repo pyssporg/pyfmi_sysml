@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Follow `pyfmi_interfaces` 0.6: a `Reduction` carries one component, and the
+  component's own name is the model name and guid key. System qualification
+  (`ExportIdentity.system`, `.direct`, `component_guid`) is gone.
+- `to_reduction` returns one component; a unit that exports several requires
+  `component=` (`generate_adapter` and the source-taking wrappers forward it).
+- `generate_model_description` writes `<out>/modelDescription.xml`; the C header
+  stem is always `<package>_<component>`, with no direct-name collapse.
+- `generate_adapter` uses interop's `generate_model` and writes the FMI
+  `modelDescription.xml` through interop's reduction bridge. `adapter_from_reduction`
+  is no longer re-exported.
+
+### Tests and examples
+
+- Follow interop's current `model.json` IR: read the effective model with
+  `model_from_dict` and pass its `fmi_value_reference` values to the FMI
+  runners. `load_adapter_model`/`wire_model_from_adapter_json` are gone.
+- Set `transport`/`local_address`/`peer_address` through the FMI parameter
+  interface, not the process environment, in the exchange tests.
+- Package the adapter and system examples with `package_fmu(model_dir, library,
+  out, model=model_from_dict(...))`; the XML is `<out>/modelDescription.xml`.
+
+### Removed
+
+- `adapter_from_reduction` from the public surface (the interop adapter facade
+  was removed upstream).
+
 ## [0.2.0] - 2026-11-24
 
 ### Added

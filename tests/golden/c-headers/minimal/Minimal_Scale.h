@@ -3,9 +3,9 @@
 
 #include "Minimal_InterfaceCommon.h"
 
-/* Generated interface for Minimal.Scale. Do not edit manually. */
+/* Generated interface for Scale. Do not edit manually. */
 
-#define MINIMAL_SCALE_GUID "{1cd5dff9-41fe-5fdf-abd6-fe39bc507661}"
+#define MINIMAL_SCALE_GUID "{f9f69d93-df75-5021-883a-efac00502b09}"
 
 typedef enum Minimal_Scale_ValueReference {
   MINIMAL_SCALE_VR_GAIN = 0,
@@ -14,6 +14,19 @@ typedef enum Minimal_Scale_ValueReference {
 } Minimal_Scale_ValueReference;
 
 enum { Minimal_Scale_VrCount = 3 };
+
+typedef struct Minimal_Scale_VrInfo {
+  unsigned int value_reference;
+  Minimal_DataType type;
+  bool writable;
+} Minimal_Scale_VrInfo;
+
+static const Minimal_Scale_VrInfo Minimal_Scale_VR_INFO[] = {
+  {MINIMAL_SCALE_VR_GAIN, MINIMAL_DATA_REAL, true},
+  {MINIMAL_SCALE_VR_U_VALUE, MINIMAL_DATA_REAL, true},
+  {MINIMAL_SCALE_VR_Y_VALUE, MINIMAL_DATA_REAL, false},
+};
+enum { Minimal_Scale_VrInfoCount = 3 };
 
 #ifdef __cplusplus
 #include <string>
@@ -25,6 +38,7 @@ struct Minimal_Scale_Instance {
   Minimal_Signal y = {};
   /* Implementer-owned state; the runtime never reads or writes it. */
   void* user_data = nullptr;
+  void* runtime_context = nullptr;  /* Shell-owned; the runtime sets it, the model reads it. */
 };
 
 inline void Minimal_Scale_initialize_vr_map(Minimal_Scale_Instance* instance) {

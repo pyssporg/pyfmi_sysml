@@ -154,21 +154,16 @@ int main() {
     CHECK(readback == 7.5);
   }
 
+  // The generated runtime is a fixed-step CoSimulation runtime and refuses the
+  // event-mode entry points explicitly rather than pretending to support them.
   fmi2EventInfo event_info = {};
-  CHECK(fmi2EnterEventMode(c) == fmi2OK);
-  CHECK(fmi2NewDiscreteStates(c, &event_info) == fmi2OK);
-  CHECK(event_info.newDiscreteStatesNeeded == fmi2False);
-  CHECK(event_info.terminateSimulation == fmi2False);
-  CHECK(event_info.nominalsOfContinuousStatesChanged == fmi2False);
-  CHECK(event_info.valuesOfContinuousStatesChanged == fmi2False);
-  CHECK(event_info.nextEventTimeDefined == fmi2False);
-  CHECK(fmi2EnterContinuousTimeMode(c) == fmi2OK);
+  CHECK(fmi2EnterEventMode(c) == fmi2Error);
+  CHECK(fmi2NewDiscreteStates(c, &event_info) == fmi2Error);
+  CHECK(fmi2EnterContinuousTimeMode(c) == fmi2Error);
   fmi2Boolean enter_event_mode = fmi2True;
   fmi2Boolean terminate_simulation = fmi2True;
   CHECK(fmi2CompletedIntegratorStep(c, fmi2True, &enter_event_mode,
-                                    &terminate_simulation) == fmi2OK);
-  CHECK(enter_event_mode == fmi2False);
-  CHECK(terminate_simulation == fmi2False);
+                                    &terminate_simulation) == fmi2Error);
 
   fmi2FMUstate state = nullptr;
   CHECK(fmi2GetFMUstate(c, &state) == fmi2Error);

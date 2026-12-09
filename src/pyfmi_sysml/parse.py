@@ -57,7 +57,6 @@ from pyfmi_interop.core import (
     period_seconds_from_attributes,
     rate_hz_from_attributes,
     sanitize_identifier,
-    select_component,
     signal_from_values,
     step_size_for_scopes,
     step_size_from_attributes,
@@ -106,8 +105,12 @@ def parse(
 
     architecture = load_architecture(source, includes=includes)
     _, to_reduction = _require_sysml()
-    reduction = to_reduction(architecture, composition=composition)
-    unit = select_component(reduction, component)
+    reduction = to_reduction(
+        architecture,
+        composition=composition,
+        component=component,
+    )
+    unit = reduction.component
     spec = _project_spec(
         reduction,
         [unit],
@@ -167,6 +170,7 @@ def model_from_architecture(
     step_size_s: float | None = None,
     realtime: bool = True,
     composition: str | None = None,
+    component: str | None = None,
 ) -> ModelSpec:
     """Reduce an already loaded architecture onto the public specification.
 
@@ -181,10 +185,14 @@ def model_from_architecture(
     """
 
     _, to_reduction = _require_sysml()
-    reduction = to_reduction(architecture, composition=composition)
+    reduction = to_reduction(
+        architecture,
+        composition=composition,
+        component=component,
+    )
     return _project_spec(
         reduction,
-        list(reduction.components),
+        [reduction.component],
         name=name,
         step_size_s=step_size_s,
         realtime=realtime,
@@ -208,7 +216,7 @@ def _require_sysml():
 
 
 def _model_name(reduction: Any, name: str | None) -> str:
-    return model_name(reduction.package, reduction.root, name)
+    return model_name(reduction.package, None, name)
 
 
 def _port_attributes(component: Any) -> dict[str, Mapping[str, object]]:
@@ -274,7 +282,7 @@ def _model_step_size(
 ) -> float:
     """Extract the scopes; ``pyfmi_interop`` owns their precedence."""
 
-    system = _plain_attributes(_attributes(reduction.attributes))
+    system: dict[str, object] = {}
     component_scopes = [
         _plain_attributes(_attributes(component.attributes))
         for component in components

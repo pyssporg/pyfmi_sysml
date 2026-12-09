@@ -63,7 +63,7 @@ text=$(build)
 expect_text "revision 2 fails at the port change" "$text" "not found in scope"
 
 echo "== 3. the fix is local to the hand-written file"
-sed -i 's/raw\.value/command\.value/g' "$out/$package/$component.mo"
+sed -i 's/\braw\b/command/g' "$out/$package/$component.mo"
 expect_built "revision 2 builds after the rename" "$(build)"
 
 echo "== 4. the output port gains a clipped field; regenerate"

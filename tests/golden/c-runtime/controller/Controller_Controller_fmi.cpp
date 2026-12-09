@@ -4,6 +4,7 @@
  * Model behaviour lives in Controller_Controller_model.cpp.
  */
 
+#include <array>
 #include <cstring>
 #include <new>
 #include <string>
@@ -15,6 +16,9 @@
 struct Controller_Controller_Handle {
   Controller_Controller_Instance* model;
   const fmi2CallbackFunctions* callbacks;
+  std::string instance_name;
+  std::array<bool, Controller_Controller_VrCount> value_set{};
+  Controller_Controller_RuntimeContext context{};
   fmi2Boolean logging_on;
   bool initialized;
   bool terminated;
@@ -130,7 +134,6 @@ FMI2_Export fmi2Component fmi2Instantiate(
     fmi2String fmuResourceLocation,
     const fmi2CallbackFunctions* functions, fmi2Boolean visible,
     fmi2Boolean loggingOn) {
-  (void)instanceName;
   (void)fmuResourceLocation;
   (void)visible;
   if (fmuType != fmi2CoSimulation) {
@@ -159,6 +162,12 @@ FMI2_Export fmi2Component fmi2Instantiate(
   }
   handle->model = model;
   handle->callbacks = functions;
+  handle->instance_name =
+      instanceName == nullptr ? std::string{} : std::string{instanceName};
+  handle->context.callbacks = functions;
+  handle->context.instance_name = handle->instance_name.c_str();
+  handle->context.value_set = handle->value_set.data();
+  model->runtime_context = &handle->context;
   handle->logging_on = loggingOn;
   handle->last_do_step_status = fmi2OK;
   return static_cast<fmi2Component>(handle);
@@ -241,9 +250,12 @@ FMI2_Export fmi2Status fmi2Reset(fmi2Component c) {
     return status;
   }
   void* user_data = h->model->user_data;
+  void* runtime_context = h->model->runtime_context;
   *h->model = Controller_Controller_Instance{};
   h->model->user_data = user_data;
+  h->model->runtime_context = runtime_context;
   Controller_Controller_initialize_vr_map(h->model);
+  h->value_set.fill(false);
   h->initialized = false;
   h->terminated = false;
   h->start_time = 0.0;
@@ -341,6 +353,7 @@ FMI2_Export fmi2Status fmi2SetReal(
   Controller_Controller_Handle* h = Controller_Controller_handle(c);
   for (size_t i = 0; i < nvr; ++i) {
     *static_cast<fmi2Real*>(h->model->vr_map[vr[i]].data) = value[i];
+    h->value_set[vr[i]] = true;
   }
   return fmi2OK;
 }
@@ -359,6 +372,7 @@ FMI2_Export fmi2Status fmi2SetInteger(
   Controller_Controller_Handle* h = Controller_Controller_handle(c);
   for (size_t i = 0; i < nvr; ++i) {
     *static_cast<fmi2Integer*>(h->model->vr_map[vr[i]].data) = value[i];
+    h->value_set[vr[i]] = true;
   }
   return fmi2OK;
 }
@@ -378,6 +392,7 @@ FMI2_Export fmi2Status fmi2SetBoolean(
   for (size_t i = 0; i < nvr; ++i) {
     *static_cast<bool*>(h->model->vr_map[vr[i]].data) =
         (value[i] != fmi2False);
+    h->value_set[vr[i]] = true;
   }
   return fmi2OK;
 }
@@ -402,6 +417,7 @@ FMI2_Export fmi2Status fmi2SetString(
   Controller_Controller_Handle* h = Controller_Controller_handle(c);
   for (size_t i = 0; i < nvr; ++i) {
     *static_cast<std::string*>(h->model->vr_map[vr[i]].data) = value[i];
+    h->value_set[vr[i]] = true;
   }
   return fmi2OK;
 }
@@ -503,7 +519,8 @@ FMI2_Export fmi2Status fmi2EnterEventMode(fmi2Component c) {
   if (h == nullptr) {
     return fmi2Error;
   }
-  return fmi2OK;
+  Controller_Controller_log(c, fmi2Error, "fmi2EnterEventMode: not supported");
+  return fmi2Error;
 }
 
 FMI2_Export fmi2Status fmi2NewDiscreteStates(
@@ -513,8 +530,8 @@ FMI2_Export fmi2Status fmi2NewDiscreteStates(
     Controller_Controller_log(c, fmi2Error, "fmi2NewDiscreteStates: null argument");
     return fmi2Error;
   }
-  *fmi2eventInfo = fmi2EventInfo{};
-  return fmi2OK;
+  Controller_Controller_log(c, fmi2Error, "fmi2NewDiscreteStates: not supported");
+  return fmi2Error;
 }
 
 FMI2_Export fmi2Status fmi2EnterContinuousTimeMode(
@@ -523,7 +540,8 @@ FMI2_Export fmi2Status fmi2EnterContinuousTimeMode(
   if (h == nullptr) {
     return fmi2Error;
   }
-  return fmi2OK;
+  Controller_Controller_log(c, fmi2Error, "fmi2EnterContinuousTimeMode: not supported");
+  return fmi2Error;
 }
 
 FMI2_Export fmi2Status fmi2CompletedIntegratorStep(
@@ -537,9 +555,9 @@ FMI2_Export fmi2Status fmi2CompletedIntegratorStep(
     return fmi2Error;
   }
   (void)noSetFMUStatePriorToCurrentPoint;
-  *enterEventMode = fmi2False;
-  *terminateSimulation = fmi2False;
-  return fmi2OK;
+  Controller_Controller_log(c, fmi2Error,
+                "fmi2CompletedIntegratorStep: not supported");
+  return fmi2Error;
 }
 
 FMI2_Export fmi2Status fmi2SetRealInputDerivatives(
@@ -587,6 +605,7 @@ FMI2_Export fmi2Status fmi2DoStep(
   }
   fmi2Status status = Controller_Controller_model_do_step(
       h->model, currentCommunicationPoint, communicationStepSize);
+  h->value_set.fill(false);
   h->last_do_step_status = status;
   if (status == fmi2OK) {
     h->last_successful_time =

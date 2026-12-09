@@ -50,7 +50,7 @@ core.
 | `InteropDeployment` | parameter interface (inherited) | `transport`, `bind_address`, `peer_address` |
 
 `ActuatorLink` is the only `:> FmuModel` leaf, so the FMI `modelName` is the
-bare `ActuatorLink` and the GUID uses the direct-FMU scope. A port field with
+bare `ActuatorLink`; its GUID is the stable uuid5 of that component name. A port field with
 fixed multiplicity is not an FMI array — FMI 2.0 has no array variable — so
 `command.gains[0..2]` becomes `command_gains_0` through `command_gains_2` on
 the wire and three separate `ScalarVariable` entries.

@@ -13,7 +13,6 @@ import socket
 import subprocess
 import textwrap
 import time
-import xml.etree.ElementTree as ET
 
 import pytest
 from conftest import compile_runner, free_udp_port, skip_reason
@@ -291,29 +290,17 @@ def generated(request, tmp_path_factory):
     library = build_model(model_dir, root / "build")
     runner = compile_runner(root, library, _RUNNER, stem="parameter_runner")
 
-    if layer == "psysml2":
-        from pyfmi_interop.core import (
-            load_adapter_model,
-            wire_model_from_adapter_json,
-        )
-
-        document = load_adapter_model(model_dir)
-        effective = wire_model_from_adapter_json(document)
-        by_name = {signal["name"]: signal for signal in document["signals"]}
-    else:
-        document = json.loads((model_dir / "model.json").read_text(encoding="utf-8"))
-        effective = model_from_dict(document)
-        by_name = {signal["name"]: signal for signal in document["signals"]}
-    guid = "fmi2TypesPlatform"
-    if layer == "psysml2":
-        description = next(model_dir.glob("*/modelDescription.xml"))
-        guid = ET.parse(description).getroot().attrib["guid"]
+    document = json.loads((model_dir / "model.json").read_text(encoding="utf-8"))
+    effective = model_from_dict(document)
+    by_name = {signal["name"]: signal for signal in document["signals"]}
     return {
         "layer": layer,
         "runner": runner,
         "model": effective,
-        "guid": guid,
-        "vrs": {name: item["value_reference"] for name, item in by_name.items()},
+        "guid": effective.guid,
+        "vrs": {
+            name: item["fmi_value_reference"] for name, item in by_name.items()
+        },
     }
 
 
@@ -347,7 +334,7 @@ def test_two_instances_bind_different_udp_ports(generated, tmp_path):
             "--transport-vr",
             str(vrs["transport"]),
             "--bind-vr",
-            str(vrs["bind_address"]),
+            str(vrs["local_address"]),
             "--peer-vr",
             str(vrs["peer_address"]),
             "--output-vr",
@@ -416,7 +403,7 @@ def test_unknown_transport_parameter_fails_initialization(generated, tmp_path):
             "--transport-vr",
             str(vrs["transport"]),
             "--bind-vr",
-            str(vrs["bind_address"]),
+            str(vrs["local_address"]),
             "--peer-vr",
             str(vrs["peer_address"]),
             "--bad-transport",

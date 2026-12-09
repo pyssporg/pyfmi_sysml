@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Sequence
 
 from pyssp_sysml_definitions import core_definitions
-from pyfmi_sysml import generate_model_description
+from pyfmi_sysml import architecture, components, generate_model_description
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 DEFAULT_SYSML = EXAMPLE_DIR / "thermal_plant.sysml"
@@ -36,14 +36,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    written = generate_model_description(
-        DEFAULT_SYSML,
-        args.out,
-        generation_time=GENERATION_TIME,
-        includes=[core_definitions()],
-    )
-    for path in written:
-        print(path)
+    loaded = architecture(DEFAULT_SYSML, includes=[core_definitions()])
+    for component in components(loaded):
+        for path in generate_model_description(
+            loaded,
+            args.out / component.name,
+            component=component.name,
+            generation_time=GENERATION_TIME,
+        ):
+            print(path)
     return 0
 
 

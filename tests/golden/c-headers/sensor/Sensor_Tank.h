@@ -3,9 +3,9 @@
 
 #include "Sensor_InterfaceCommon.h"
 
-/* Generated interface for Sensor.Tank. Do not edit manually. */
+/* Generated interface for Tank. Do not edit manually. */
 
-#define SENSOR_TANK_GUID "{25dea124-0dbb-5ba3-b000-54cbbd00f846}"
+#define SENSOR_TANK_GUID "{d3c51802-afb6-5981-9acf-6f165676a6da}"
 
 typedef enum Sensor_Tank_ValueReference {
   SENSOR_TANK_VR_CAPACITY = 0,
@@ -18,6 +18,22 @@ typedef enum Sensor_Tank_ValueReference {
 
 enum { Sensor_Tank_VrCount = 6 };
 
+typedef struct Sensor_Tank_VrInfo {
+  unsigned int value_reference;
+  Sensor_DataType type;
+  bool writable;
+} Sensor_Tank_VrInfo;
+
+static const Sensor_Tank_VrInfo Sensor_Tank_VR_INFO[] = {
+  {SENSOR_TANK_VR_CAPACITY, SENSOR_DATA_REAL, true},
+  {SENSOR_TANK_VR_RESERVE, SENSOR_DATA_REAL, true},
+  {SENSOR_TANK_VR_SUPPLY_RATE, SENSOR_DATA_REAL, true},
+  {SENSOR_TANK_VR_LEVEL_REMAINING, SENSOR_DATA_REAL, false},
+  {SENSOR_TANK_VR_LEVEL_FRACTION, SENSOR_DATA_REAL, false},
+  {SENSOR_TANK_VR_LEVEL_EMPTY, SENSOR_DATA_BOOLEAN, false},
+};
+enum { Sensor_Tank_VrInfoCount = 6 };
+
 #ifdef __cplusplus
 #include <string>
 
@@ -29,6 +45,7 @@ struct Sensor_Tank_Instance {
   Sensor_LevelState level = {};
   /* Implementer-owned state; the runtime never reads or writes it. */
   void* user_data = nullptr;
+  void* runtime_context = nullptr;  /* Shell-owned; the runtime sets it, the model reads it. */
 };
 
 inline void Sensor_Tank_initialize_vr_map(Sensor_Tank_Instance* instance) {

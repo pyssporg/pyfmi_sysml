@@ -126,8 +126,5 @@ def test_an_import_free_model_keeps_the_export_unit(tmp_path: Path) -> None:
     assert architecture.imports == {}
     assert "PysspCore::FmuModel" not in architecture.part_definitions
     assert "PyfmiInterop::FmuInterop" not in architecture.part_definitions
-    assert [component.name for component in after.components] == [
-        component.name for component in before.components
-    ]
+    assert after.component.name == before.component.name
     assert after.identity == before.identity
-    assert after.root == before.root

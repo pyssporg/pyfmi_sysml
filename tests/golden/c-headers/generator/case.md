@@ -3,7 +3,7 @@
 ## Artifacts
 
 - `Generator_InterfaceCommon.h`
-- `Generator.h`
+- `Generator_Generator.h`
 
 **Conversion**: SysML v2 architecture -> C11 interface headers
 **Requirement / fault**: the direct `:> FmuModel` export must name its one
@@ -12,7 +12,7 @@ type prefix is `Generator`, not `Generator_Generator`; a doubled file or symbol
 name is a fault
 **Level**: component
 **Input**: `tests/fixtures/generator/generator.sysml`
-**Expected**: one component header `Generator.h` with a
+**Expected**: one component header `Generator_Generator.h` with a
 `Generator_ValueReference` enum of three entries (`GENERATOR_VR_GAIN`,
 `GENERATOR_VR_OFFSET`, `GENERATOR_VR_Y_VALUE`), `Generator_VrCount = 3`, and a
 `Generator_Instance` whose parameters default to `2` and `0.5`; the common
