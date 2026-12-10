@@ -5,11 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-10
 
 ### Changed
 
-- Follow `pyfmi_interfaces` 0.6: a `Reduction` carries one component, and the
+- Follow `pyfmi_interfaces` 0.7: a `Reduction` carries one component, and the
   component's own name is the model name and guid key. System qualification
   (`ExportIdentity.system`, `.direct`, `component_guid`) is gone.
 - `to_reduction` returns one component; a unit that exports several requires
@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `generate_adapter` uses interop's `generate_model` and writes the FMI
   `modelDescription.xml` through interop's reduction bridge. `adapter_from_reduction`
   is no longer re-exported.
+- Pinned `pyfmi-interfaces` to its v0.7.0 and `pyfmi-interop` to its v0.8.0
+  release wheels.
 
 ### Tests and examples
 
