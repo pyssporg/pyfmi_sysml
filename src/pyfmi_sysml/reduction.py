@@ -39,11 +39,7 @@ from pyfmi_interfaces.core.model import (
     Reduction,
     Variable,
     parameter_variables,
-)
-from pyfmi_interfaces.core.spelling import (
-    DISCRETE_TYPES,
-    default_start,
-    format_start,
+    port_variables,
 )
 
 if TYPE_CHECKING:
@@ -156,28 +152,6 @@ def _is_signal_port(
     return not is_parameter_interface(architecture, definition)
 
 
-def _is_scalar_port(
-    architecture: Architecture, definition: PortDefinition
-) -> bool:
-    """True for a port that names one FMI variable rather than a group.
-
-    Same predicate as ``pyssp_sysml``: the loader normalizes a connector
-    without a dot to a port with one member named ``value``, and the SSP
-    exporter names that connector after the port. An array-valued ``value`` is
-    deliberately not scalar: FMI expands it into ``<port>.value[<index>]``
-    scalars, which one bare connector cannot carry (the SSP exporter refuses
-    that shape instead of flattening it). Inherited members count, so a derived
-    port definition that only adds fields is still not scalar.
-    """
-    from pycps_sysml import effective_members
-
-    members = effective_members(architecture, definition).attributes
-    if tuple(members) != ("value",):
-        return False
-    attribute = members["value"]
-    return _fixed_count(attribute.multiplicity, attribute.value) is None
-
-
 def component_interface(
     architecture: Architecture,
     part_def: PartDefinition,
@@ -232,8 +206,8 @@ def component_interface(
             )
         if not _is_signal_port(architecture, definition):
             continue
-        scalar = _is_scalar_port(architecture, definition)
         member_directions: list[str | None] = []
+        member_descriptions: list[str | None] = []
         fields: list[Field] = []
         port_attributes = effective_members(architecture, definition).attributes
         for attribute in port_attributes.values():
@@ -242,59 +216,47 @@ def component_interface(
                 in _container_kinds()
             ):
                 continue
-            member_direction = usage.effective_member_direction(attribute)
-            member_directions.append(member_direction)
-            causality = direction_causality(member_direction)
+            member_directions.append(
+                usage.effective_member_direction(attribute)
+            )
+            member_descriptions.append(
+                attribute.doc or usage.doc or definition.doc
+            )
             type_name = _field_dtype(attribute)
             array = _fixed_count(attribute.multiplicity, attribute.value)
             fields.append(Field(attribute.name, type_name, array, base_index))
-            for suffix, member in fields[-1].members():
-                counter += 1
-                start = (
-                    default_start(type_name) if causality == "input" else None
-                )
-                variables.append(
-                    Variable(
-                        name=(
-                            name
-                            if scalar
-                            else f"{name}.{attribute.name}{suffix}"
-                        ),
-                        type_name=type_name,
-                        causality=causality,
-                        variability=(
-                            "discrete" if type_name in DISCRETE_TYPES else None
-                        ),
-                        value_reference=counter - 1,
-                        index=counter,
-                        description=(
-                            attribute.doc or usage.doc or definition.doc
-                        ),
-                        member=f"{name}.{member}",
-                        start=start,
-                        start_text=format_start(type_name, start),
-                    )
-                )
         if member_directions and all(
             direction == member_directions[0] for direction in member_directions
         ):
             port_direction = member_directions[0]
         else:
             port_direction = usage.direction if not member_directions else None
-        ports.append(
-            PortGroup(
-                name=name,
-                definition=definition.name,
-                direction=port_direction,
-                causality=direction_causality(port_direction),
-                fields=tuple(fields),
-                doc=usage.doc or definition.doc,
-                attributes=tuple(
-                    (attribute.name, attribute.value)
-                    for attribute in port_attributes.values()
-                ),
-            )
+        port = PortGroup(
+            name=name,
+            definition=definition.name,
+            direction=port_direction,
+            causality=direction_causality(port_direction),
+            fields=tuple(fields),
+            doc=usage.doc or definition.doc,
+            attributes=tuple(
+                (attribute.name, attribute.value)
+                for attribute in port_attributes.values()
+            ),
+            member_causalities=tuple(
+                direction_causality(direction) for direction in member_directions
+            ),
+            member_descriptions=tuple(member_descriptions),
         )
+        ports.append(port)
+        for variable in port_variables(port):
+            counter += 1
+            variables.append(
+                replace(
+                    variable,
+                    value_reference=counter - 1,
+                    index=counter,
+                )
+            )
 
     return Component(
         name=part_def.name,
