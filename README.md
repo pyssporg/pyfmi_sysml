@@ -90,9 +90,32 @@ the cwd, falling back to `output_dir/<part>.fmu`), and `SysmlFmuBuilder` wraps
 a `handles` predicate and an `emit(ModelSpec, Path)` callback into a reusable
 builder that returns an `ArtifactReceipt`.
 
-`pyfmi_sysml` owns no registry, registers no catch-all builder, and exposes no
-`pyssp.builders` entry point; each producer package registers itself and is
-resolved by `pycps_build.BuilderRegistry`.
+`pyfmi_sysml.builders` provides five concrete producer wrappers, one module
+each (`interop.py`, `rpr.py`, `csv.py`, `scenario.py`, `me_to_cs.py`) sharing
+common helpers in `_common.py`. Each declares a `pyssp.builders` entry point,
+imports its producer package and the `pycps_sysml` dialect helpers lazily, and
+reads per-part settings from `BuildContext.builder_options` keyed by
+`node.part_def.name`:
+
+| Builder | id | Claims parts by | Options |
+| --- | --- | --- | --- |
+| `InteropBuilder` | `interop` | specializes `FmuInterop` | optional `serialization` |
+| `RprBuilder` | `rpr` | named `RprEntity`, specializes `RprEntity`, or exposes `rpr_contract` | optional `name` (default part name), `step_size_s`, `frame_mode` |
+| `CsvBuilder` | `csv` | specializes `CsvComponent` | required `csv_path`; optional `model_name` (default part name), `csv_path_parameter` (default `csv_path`), `runtime_library`, `copy_source_csv` (default `true`) |
+| `ScenarioBuilder` | `scenario` | specializes `ScenarioComponent` | required `scenario_path`; optional `guid`, `keep_build_dir`, `cmake_extra` |
+| `MeToCsBuilder` | `me_to_cs` | specializes `MeToCsComponent` | required `ssp_path`; optional `vcpkg_root`, `c_headers`, `step_size`, `communication_step`, `report`, `verbose` |
+
+Relative path options resolve against `BuildContext.architecture_path.parent`
+when set, otherwise the cwd. Missing required options raise a `ValueError`
+naming the part and option. `MeToCsBuilder` runs the `cs-fmu-packager` CLI
+(`python -m cs_fmu_packager ... -o <target>`) as a subprocess, matching its
+standalone-CLI role; its real build requires `cs-fmu-packager` with
+CMake/vcpkg/SUNDIALS and is not verified end to end in this workspace.
+
+`pyfmi_sysml` owns no registry, registers no catch-all builder, and registers no
+`ssp` entry point. The builders above are concrete custom producers resolved by
+`pycps_build.BuilderRegistry`; the default `ssp` builder stays in `pyssp_sysml`
+and applies to composite nodes only.
 
 ## Examples
 

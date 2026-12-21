@@ -3,8 +3,9 @@
 A concrete producer builder registers itself with ``pycps_build`` and uses this
 module to convert one SysML part definition into the parser-free ``ModelSpec``
 and ``Reduction`` and to emit the FMU through a SysML-agnostic backend. This
-module owns no registry, registers no default builder, and adds no
-``pyssp.builders`` entry point: each producer package does that for itself.
+module owns no registry and registers no default builder; the concrete wrappers
+in :mod:`pyfmi_sysml.builders` declare their own ``pyssp.builders`` entry
+points.
 
 The dialect imports are lazy, so importing this module (and therefore
 ``pyfmi_sysml``) does not import ``pycps_sysml`` and the reduction seam stays

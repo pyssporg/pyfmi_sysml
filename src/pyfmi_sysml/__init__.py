@@ -15,6 +15,18 @@ from pyfmi_sysml.builder import (
     spec_for_part,
     target_for_part,
 )
+from pyfmi_sysml.builders import (
+    CSV_BUILDER_ID,
+    INTEROP_BUILDER_ID,
+    ME_TO_CS_BUILDER_ID,
+    RPR_BUILDER_ID,
+    SCENARIO_BUILDER_ID,
+    CsvBuilder,
+    InteropBuilder,
+    MeToCsBuilder,
+    RprBuilder,
+    ScenarioBuilder,
+)
 from pyfmi_sysml.definitions import (
     interop_definitions,
     load_with_definitions,
@@ -53,9 +65,19 @@ __version__ = "0.3.0"
 
 __all__ = [
     "__version__",
+    "CSV_BUILDER_ID",
+    "CsvBuilder",
     "DEFAULT_STEP_SIZE_S",
     "DEFAULT_STRING_CAPACITY",
+    "INTEROP_BUILDER_ID",
+    "InteropBuilder",
+    "ME_TO_CS_BUILDER_ID",
+    "MeToCsBuilder",
     "ParsedModel",
+    "RPR_BUILDER_ID",
+    "RprBuilder",
+    "SCENARIO_BUILDER_ID",
+    "ScenarioBuilder",
     "SysmlFmuBuilder",
     "architecture",
     "component",
