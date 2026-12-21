@@ -13,6 +13,7 @@ authors = [
   { name = "pyssp contributors" }
 ]
 dependencies = [
+  "pycps_build @ https://github.com/pyssporg/pycps_build/releases/download/v0.1.0/pycps_build-0.1.0-py3-none-any.whl",
   "pycps_sysml @ https://github.com/pyssporg/pycps_sysml/releases/download/v0.4.0/pycps_sysml-0.4.0-py3-none-any.whl",
   "pyfmi-interfaces @ https://github.com/pyssporg/pyfmi_interfaces/releases/download/v0.7.0/pyfmi_interfaces-0.7.0-py3-none-any.whl",
   "pyfmi-interop @ https://github.com/pyssporg/pyfmi_interop/releases/download/v0.8.0/pyfmi_interop-0.8.0-py3-none-linux_x86_64.whl",

@@ -19,8 +19,9 @@ reader and the source-taking command line.
 
 ## Install
 
-`pyfmi_sysml` requires Python 3.11 or newer and depends on `pycps-sysml`,
-`pyfmi-interfaces`, `pyfmi-interop`, and `pyssp-sysml-definitions`.
+`pyfmi_sysml` requires Python 3.11 or newer and depends on `pycps-build`,
+`pycps-sysml`, `pyfmi-interfaces`, `pyfmi-interop`, and
+`pyssp-sysml-definitions`.
 
 ```bash
 python3 -m venv venv
@@ -78,6 +79,20 @@ Also exported: `load_model`, `load_architecture`, `model_from_architecture`,
 `model_from_sysml`, `ParsedModel`,
 `interop_definitions`, `load_with_interop`, `DEFAULT_STEP_SIZE_S`, and
 `DEFAULT_STRING_CAPACITY`.
+
+## Builder bridge
+
+`pyfmi_sysml.builder` is the bridge for a producer builder implementing
+`pycps_build.Builder`: `spec_for_part` and `reduction_for_part` convert one
+SysML part to the parser-free `ModelSpec` and `Reduction`, `target_for_part`
+resolves the authored `fmu_meta.source` (relative to `BuildContext.fmu_root` or
+the cwd, falling back to `output_dir/<part>.fmu`), and `SysmlFmuBuilder` wraps
+a `handles` predicate and an `emit(ModelSpec, Path)` callback into a reusable
+builder that returns an `ArtifactReceipt`.
+
+`pyfmi_sysml` owns no registry, registers no catch-all builder, and exposes no
+`pyssp.builders` entry point; each producer package registers itself and is
+resolved by `pycps_build.BuilderRegistry`.
 
 ## Examples
 

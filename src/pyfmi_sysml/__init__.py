@@ -9,6 +9,12 @@ and the ``pyfmi-sysml`` command line live here; FMI packaging stays in
 in ``pyfmi_interop``.
 """
 
+from pyfmi_sysml.builder import (
+    SysmlFmuBuilder,
+    reduction_for_part,
+    spec_for_part,
+    target_for_part,
+)
 from pyfmi_sysml.definitions import (
     interop_definitions,
     load_with_definitions,
@@ -50,6 +56,7 @@ __all__ = [
     "DEFAULT_STEP_SIZE_S",
     "DEFAULT_STRING_CAPACITY",
     "ParsedModel",
+    "SysmlFmuBuilder",
     "architecture",
     "component",
     "component_interface",
@@ -70,6 +77,9 @@ __all__ = [
     "model_from_architecture",
     "model_from_sysml",
     "parse",
+    "reduction_for_part",
     "resolve_system",
+    "spec_for_part",
+    "target_for_part",
     "to_reduction",
 ]

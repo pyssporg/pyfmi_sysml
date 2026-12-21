@@ -17,10 +17,11 @@ owns the interop adapter flow — `parse`, `ModelSpec`, and `generate_adapter`
 over `pyfmi_interop`'s core.
 
 - Modules: `parse`/reduction (the one parser entry), `load_*` and
-  `model_from_*` (architecture and `ModelSpec` hand-offs), `generate_adapter`,
-  and `cli` (`pyfmi-sysml`).
-- Runtime dependencies: `pycps-sysml`, `pyfmi-interfaces`, `pyfmi-interop`, and
-  `pyssp-sysml-definitions`, all as plain specifiers.
+  `model_from_*` (architecture and `ModelSpec` hand-offs), `builder` (the
+  `pycps_build.Builder` bridge; no registry or entry point here),
+  `generate_adapter`, and `cli` (`pyfmi-sysml`).
+- Runtime dependencies: `pycps-build`, `pycps-sysml`, `pyfmi-interfaces`,
+  `pyfmi-interop`, and `pyssp-sysml-definitions`.
 - FMI XML, the wire plane, and the runtime belong to the two lower packages;
   packaging (`pyfmi package`) stays in `pyfmi_interfaces`.
 - `README.md` and `CHANGELOG.md` are the public record; current contracts live in
