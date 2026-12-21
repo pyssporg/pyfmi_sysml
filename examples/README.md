@@ -30,11 +30,11 @@ The models import the shared role vocabulary (`private import PysspCore::*;`,
 or `private import PyfmiInterop::*;` for the interop units) and never redeclare
 `ParameterInterface`, `ParameterSet`, `FmuModel`, or the metadata containers.
 Each script supplies the vocabulary as an include root through
-`pyssp_sysml_definitions.core_definitions()`; the interop library is added when
+`pycps_sysml_definitions.core_definitions()`; the interop library is added when
 the model imports it. No `.sysml` vocabulary is copied here.
 
 The roles themselves — build metadata, initialization configuration, runtime
-signal — are defined once in `pyssp_sysml_definitions/docs/roles.md`. These
+signal — are defined once in `pycps_sysml_definitions/docs/roles.md`. These
 examples state only where each role lands in this repository's FMI and Modelica
 artifacts.
 
@@ -43,7 +43,7 @@ The scripts use the first-class surface: the generator wrappers take
 same roots when one parse feeds two artifacts, and the multi-unit example loads
 with `architecture(..., includes=...)`. The `pyfmi-sysml` CLI has the
 equivalent repeatable `--include PATH` plus `--core-definitions` sugar, which
-appends `pyssp_sysml_definitions.core_definitions()` after the explicit roots.
+appends `pycps_sysml_definitions.core_definitions()` after the explicit roots.
 
 ## What the library does not do
 

@@ -15,7 +15,7 @@ def test_interop_definitions_is_a_bundled_file():
     path = interop_definitions()
 
     assert path.name == "interop.sysml"
-    assert path.parent.name == "pyssp_sysml_definitions"
+    assert path.parent.name == "pycps_sysml_definitions"
     assert path.is_file()
 
 

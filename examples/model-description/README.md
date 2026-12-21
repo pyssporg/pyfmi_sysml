@@ -39,7 +39,7 @@ package.
 leaf parts, `Sensor` and `Valve`, plus their port definitions. A leaf part is
 one FMI model; the container is not exported. The shared vocabulary is a load
 root (`core_definitions()`), and the roles are owned by
-`pyssp_sysml_definitions/docs/roles.md`.
+`pycps_sysml_definitions/docs/roles.md`.
 
 Each leaf exports its own set. A port whose only member is a non-array `value`
 takes the port name; any other field keeps the qualified spelling:

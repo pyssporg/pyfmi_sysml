@@ -1,7 +1,7 @@
 """Re-export the installable vocabulary and the composition's export selection.
 
 The shared ``PysspCore`` and ``PyfmiInterop`` vocabularies ship with
-:mod:`pyssp_sysml_definitions`, so a model author can install the definitions
+:mod:`pycps_sysml_definitions`, so a model author can install the definitions
 without this package.  This module exposes the same vocabulary from the
 composition layer's public surface and owns the one policy that decides when a
 shared root joins a load: each vocabulary is an include root, and a package is
@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from pyssp_sysml_definitions import core_definitions, interop_definitions
+from pycps_sysml_definitions import core_definitions, interop_definitions
 
 __all__ = [
     "interop_definitions",

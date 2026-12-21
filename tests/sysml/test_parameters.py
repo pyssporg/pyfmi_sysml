@@ -16,7 +16,7 @@ import time
 
 import pytest
 from conftest import compile_runner, free_udp_port, skip_reason
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 from pyfmi_interop import wire
 from pyfmi_interop.builder import build_model

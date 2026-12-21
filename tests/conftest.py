@@ -45,7 +45,7 @@ def fixture_path(subject: str, name: str) -> Path:
 def load_fixture(subject: str, *includes: Path):
     """Load a fixture with the shipped ``PysspCore`` root every model imports."""
     import pycps_sysml
-    from pyssp_sysml_definitions import core_definitions
+    from pycps_sysml_definitions import core_definitions
 
     return pycps_sysml.load(
         fixture_path(subject, f"{subject}.sysml"), core_definitions(), *includes

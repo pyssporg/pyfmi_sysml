@@ -21,7 +21,7 @@ reader and the source-taking command line.
 
 `pyfmi_sysml` requires Python 3.11 or newer and depends on `pycps-build`,
 `pycps-sysml`, `pyfmi-interfaces`, `pyfmi-interop`, and
-`pyssp-sysml-definitions`.
+`pycps-sysml-definitions`.
 
 ```bash
 python3 -m venv venv
@@ -40,7 +40,7 @@ python3 -m venv venv
 Each accepts a `.sysml` file or a directory of them, `--composition`,
 `--include PATH` (repeatable package root, appended in flag order), and
 `-o/--output` (default `build/`). `--core-definitions` is sugar for one root:
-it appends `pyssp_sysml_definitions.core_definitions()` after every `--include`.
+it appends `pycps_sysml_definitions.core_definitions()` after every `--include`.
 Per command: `model-description` adds
 `--component`, `--generation-time`, and `--base-index`; `c-headers` adds
 `--component`, `--prefix`, and `--base-index`; `c-runtime` adds those plus

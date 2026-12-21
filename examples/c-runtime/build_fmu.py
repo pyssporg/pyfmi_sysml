@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 from pyfmi_sysml import (
     generate_c_runtime,
     generate_model_description,

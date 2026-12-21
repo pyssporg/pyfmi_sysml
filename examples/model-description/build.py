@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 from pyfmi_sysml import architecture, components, generate_model_description
 
 EXAMPLE_DIR = Path(__file__).resolve().parent

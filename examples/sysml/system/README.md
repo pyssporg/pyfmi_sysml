@@ -63,7 +63,7 @@ generate/build/package step for each; `build_one.py` loads the architecture once
 and selects one unit with `model_from_architecture(architecture,
 composition=unit, ...)`.
 
-The role contract is stated once in `pyssp_sysml_definitions/docs/roles.md`;
+The role contract is stated once in `pycps_sysml_definitions/docs/roles.md`;
 this is only the landing. The inherited `InteropDeployment` port gives each
 unit FMI parameters (`transport`, `bind_address`, `peer_address`). They are
 initialization-only: the master binds them before `fmi2EnterInitializationMode`,

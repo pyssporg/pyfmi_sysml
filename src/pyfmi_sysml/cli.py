@@ -22,7 +22,7 @@ from pyfmi_sysml.generate import (
     generate_model_description,
     generate_modelica,
 )
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 #: Where the generators write when no ``-o/--output`` is given.
 DEFAULT_OUTPUT = "build"
@@ -122,7 +122,7 @@ def _add_includes(parser: argparse.ArgumentParser) -> None:
         "--core-definitions",
         action="store_true",
         help=(
-            "Append pyssp_sysml_definitions.core_definitions() after every "
+            "Append pycps_sysml_definitions.core_definitions() after every "
             "--include root, so a model can import PysspCore."
         ),
     )

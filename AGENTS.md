@@ -33,7 +33,7 @@ over `pyfmi_interop`'s core.
   live in `BuildContext.builder_options` keyed by part name; producer packages
   are imported lazily.
 - Runtime dependencies: `pycps-build`, `pycps-sysml`, `pyfmi-interfaces`,
-  `pyfmi-interop`, and `pyssp-sysml-definitions`.
+  `pyfmi-interop`, and `pycps-sysml-definitions`.
 - FMI XML, the wire plane, and the runtime belong to the two lower packages;
   packaging (`pyfmi package`) stays in `pyfmi_interfaces`.
 - `README.md` and `CHANGELOG.md` are the public record; current contracts live in
@@ -64,7 +64,7 @@ over `pyfmi_interop`'s core.
 
 The workspace is this checkout. Sibling repositories — `pycps_sysml`,
 `pyssp_sysml`, `pyfmi_interfaces`, `pyfmi_interop`,
-`pyssp_sysml_definitions`, `pysos_sysml`, and the `pyssp_workflow` consumer —
+`pycps_sysml_definitions`, `pysos_sysml`, and the `pyssp_workflow` consumer —
 are read-only unless the task explicitly names one. Never scan outside this
 checkout to infer a contract, and never treat an installed copy as more
 authoritative than the workspace source.

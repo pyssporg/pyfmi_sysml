@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 from pyfmi_interop import ir
 

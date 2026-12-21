@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 import pycps_sysml
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 import pytest
 
 from pycps_build import (

@@ -56,4 +56,4 @@ stub's `do_step` returns `fmi2Error` on purpose: an unimplemented model must
 fail loudly rather than pretend to step. The binary stem must equal the model
 identifier (`Scale`); the archive name is free because packaging takes the
 output path. The parameter/input/output roles are owned by
-`pyssp_sysml_definitions/docs/roles.md`.
+`pycps_sysml_definitions/docs/roles.md`.

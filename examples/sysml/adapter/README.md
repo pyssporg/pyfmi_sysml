@@ -39,7 +39,7 @@ and `protoc` on `PATH` for the native build.
 `actuator_link.sysml` defines one package with two port definitions and one
 `part def ActuatorLink :> FmuInterop`. The source imports the shared
 `PyfmiInterop::*` library, and the script passes
-`pyssp_sysml_definitions.core_definitions()` so the interop vocabulary's own
+`pycps_sysml_definitions.core_definitions()` so the interop vocabulary's own
 `:> FmuModel` and `:> ParameterInterface` references resolve against the shared
 core.
 
@@ -55,7 +55,7 @@ fixed multiplicity is not an FMI array — FMI 2.0 has no array variable — so
 `command.gains[0..2]` becomes `command_gains_0` through `command_gains_2` on
 the wire and three separate `ScalarVariable` entries.
 
-The role contract is stated once in `pyssp_sysml_definitions/docs/roles.md`.
+The role contract is stated once in `pycps_sysml_definitions/docs/roles.md`.
 This table says only where each role lands in the adapter's FMI artifact:
 
 | Class | Examples | Where it lives | On the wire? |

@@ -14,7 +14,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 from pyfmi_interop import Direction, model_from_dict, package_fmu
 from pyfmi_interop.core import BuildConfig

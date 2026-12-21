@@ -65,4 +65,4 @@ end Scale_Interface;
 
 Without the equation, `buildModel` reports *Too few equations,
 under-determined system*. The parameter, input, and output roles, and the
-shared vocabulary, are owned by `pyssp_sysml_definitions/docs/roles.md`.
+shared vocabulary, are owned by `pycps_sysml_definitions/docs/roles.md`.

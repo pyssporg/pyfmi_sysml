@@ -23,7 +23,7 @@ from pathlib import Path
 from pyfmi_interop import build_model, model_from_dict, package_fmu
 from pyfmi_interop.core import BuildConfig
 from pyfmi_sysml import generate_adapter, parse
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 DEFAULT_SYSML = EXAMPLE_DIR / "actuator_link.sysml"

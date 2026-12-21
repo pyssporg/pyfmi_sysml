@@ -19,7 +19,7 @@ from pathlib import Path
 from _pipeline import build_unit, fmu_unit_names
 
 from pyfmi_sysml import architecture
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 DEFAULT_SYSML = EXAMPLE_DIR / "bench.sysml"

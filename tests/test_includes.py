@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from conftest import fixture_path
-from pyssp_sysml_definitions import core_definitions
+from pycps_sysml_definitions import core_definitions
 
 from pyfmi_sysml import (
     architecture,
