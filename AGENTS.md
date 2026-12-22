@@ -22,16 +22,18 @@ over `pyfmi_interop`'s core.
   concrete producer wrapper, `_common.py` shared helpers, `pyssp.builders`
   entry points), `generate_adapter`, and `cli`
   (`pyfmi-sysml`).
-- Concrete builders: `InteropBuilder` (`interop`, `FmuInterop`,
+- Concrete builders: `FmuBuilder` (`fmu`, validates any authored
+  `FmuModel` source), `InteropBuilder` (`interop`, `FmuInterop`,
   `serialization`), `RprBuilder` (`rpr`, `RprEntity`/`rpr_contract`, `name`,
   `step_size_s`, `frame_mode`), `CsvBuilder` (`csv`, `CsvComponent`, required
   `csv_path`, `model_name`, `csv_path_parameter`, `runtime_library`,
   `copy_source_csv`), `ScenarioBuilder` (`scenario`, `ScenarioComponent`,
   required `scenario_path`, `guid`, `keep_build_dir`, `cmake_extra`), and
   `MeToCsBuilder` (`me_to_cs`, `MeToCsComponent`, required `ssp_path`, CLI
-  flags as options; runs `python -m cs_fmu_packager` as a subprocess). Options
-  live in `BuildContext.builder_options` keyed by part name; producer packages
-  are imported lazily.
+  flags as options; runs `python -m cs_fmu_packager` as a subprocess).
+  Options live in `BuildContext.builder_options` keyed by part name; producer
+  packages are imported lazily. Producer builders validate the produced FMU
+  with the shared FMU-shape helper.
 - Runtime dependencies: `pycps-build`, `pycps-sysml`, `pyfmi-interfaces`,
   `pyfmi-interop`, and `pycps-sysml-definitions`.
 - FMI XML, the wire plane, and the runtime belong to the two lower packages;
@@ -57,8 +59,8 @@ over `pyfmi_interop`'s core.
   `c-runtime`, and `modelica` are `pyfmi-sysml`; `pyfmi package` stays in
   `pyfmi_interfaces`.
 - **No registry and no default builder.** `pyfmi_sysml` declares entry points
-  for the five concrete custom builders only; it never registers `ssp`. The
-  default `ssp` builder remains in `pyssp_sysml` for composite nodes.
+  for the six concrete builders only; it never registers `ssp`. The default
+  `ssp` builder remains in `pyssp_sysml` for composite nodes.
 
 ## Workspace rule
 

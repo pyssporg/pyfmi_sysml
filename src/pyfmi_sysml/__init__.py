@@ -17,11 +17,13 @@ from pyfmi_sysml.builder import (
 )
 from pyfmi_sysml.builders import (
     CSV_BUILDER_ID,
+    FMU_BUILDER_ID,
     INTEROP_BUILDER_ID,
     ME_TO_CS_BUILDER_ID,
     RPR_BUILDER_ID,
     SCENARIO_BUILDER_ID,
     CsvBuilder,
+    FmuBuilder,
     InteropBuilder,
     MeToCsBuilder,
     RprBuilder,
@@ -67,6 +69,8 @@ __all__ = [
     "__version__",
     "CSV_BUILDER_ID",
     "CsvBuilder",
+    "FMU_BUILDER_ID",
+    "FmuBuilder",
     "DEFAULT_STEP_SIZE_S",
     "DEFAULT_STRING_CAPACITY",
     "INTEROP_BUILDER_ID",

@@ -11,6 +11,7 @@ from pyfmi_sysml.builders._common import (
     optional,
     options_for,
     required_path,
+    validate_fmu_source,
 )
 
 if TYPE_CHECKING:
@@ -45,6 +46,5 @@ class CsvBuilder(MarkerBuilder):
             runtime_library=options.get("runtime_library"),
             copy_source_csv=bool(optional(options, "copy_source_csv", True)),
         )
-        return ArtifactReceipt(
-            kind="fmu", path=Path(produced), identity=part.name
-        )
+        path = validate_fmu_source(Path(produced), part.name)
+        return ArtifactReceipt(kind="fmu", path=path, identity=part.name)

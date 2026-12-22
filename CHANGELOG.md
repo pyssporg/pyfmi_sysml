@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add `FmuBuilder` (`fmu`), a generic `FmuModel` validator selected by the
+  inheritance rank. It checks the declared source is an extracted FMU directory
+  or a ZIP with `modelDescription.xml` and returns an `fmu` receipt without
+  writing or copying the artifact. Producer builders run the same validation
+  on their outputs.
+
+### Changed
+
+- Builders now implement `rank(part, architecture)` for inheritance-based
+  selection; marker producers rank ahead of the generic `FmuModel` validator.
+
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 

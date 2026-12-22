@@ -27,7 +27,6 @@ from pycps_build import (
     BuildScope,
     Builder,
     BuilderRegistry,
-    BuilderSelectionError,
 )
 from pyfmi_interop import BuildConfig, Compilation
 import pyfmi_interop
@@ -38,6 +37,7 @@ from pyfmi_sysml import (
     RPR_BUILDER_ID,
     SCENARIO_BUILDER_ID,
     CsvBuilder,
+    FmuBuilder,
     InteropBuilder,
     MeToCsBuilder,
     RprBuilder,
@@ -103,6 +103,7 @@ MODEL = """package Builders {
 """
 
 EXPECTED_ENTRY_POINTS = {
+    "fmu": "pyfmi_sysml.builders.fmu:FmuBuilder",
     "interop": "pyfmi_sysml.builders.interop:InteropBuilder",
     "rpr": "pyfmi_sysml.builders.rpr:RprBuilder",
     "csv": "pyfmi_sysml.builders.csv:CsvBuilder",
@@ -149,6 +150,12 @@ def _context(
         architecture_path=source,
         builder_options=builder_options or {},
     )
+
+
+def _write_fmu(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("modelDescription.xml", "<fmiModelDescription/>")
 
 
 def _ensure_pyfmi_csv(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,7 +350,7 @@ def test_rpr_builder_moves_built_fmu_and_forwards_options(
     ):
         path = Path(out_dir) / f"{name or 'RprEntity'}.fmu"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"rpr-fmu")
+        _write_fmu(path)
         calls.append(
             {
                 "out_dir": Path(out_dir),
@@ -372,7 +379,7 @@ def test_rpr_builder_moves_built_fmu_and_forwards_options(
     assert receipt == ArtifactReceipt(
         kind="fmu", path=target, identity="RprAlias"
     )
-    assert target.read_bytes() == b"rpr-fmu"
+    assert zipfile.is_zipfile(target)
     assert len(calls) == 1
     assert calls[0]["name"] == "RprAlias"
     assert calls[0]["step_size_s"] == 0.01
@@ -446,7 +453,7 @@ def test_scenario_builder_delegates_with_path_and_options(
         calls.append(
             (scenario, Path(output), guid, keep_build_dir, cmake_extra)
         )
-        Path(output).write_bytes(b"scenario-fmu")
+        _write_fmu(Path(output))
         return Path(output)
 
     monkeypatch.setattr(
@@ -473,7 +480,7 @@ def test_scenario_builder_delegates_with_path_and_options(
     assert receipt == ArtifactReceipt(
         kind="fmu", path=target, identity="ScenarioLeaf"
     )
-    assert target.read_bytes() == b"scenario-fmu"
+    assert zipfile.is_zipfile(target)
     assert len(calls) == 1
     scenario, output, guid, keep_build_dir, cmake_extra = calls[0]
     assert isinstance(scenario, Path)
@@ -494,7 +501,7 @@ def test_me_to_cs_builder_invokes_the_cli(
 
     def fake_run(command, *, capture_output, text, check):
         calls.append(list(command))
-        Path(target).write_bytes(b"cs-fmu")
+        _write_fmu(Path(target))
         return type(
             "Completed", (), {"returncode": 0, "stdout": "", "stderr": ""}
         )()
@@ -521,7 +528,7 @@ def test_me_to_cs_builder_invokes_the_cli(
     assert receipt == ArtifactReceipt(
         kind="fmu", path=target, identity="MeToCsLeaf"
     )
-    assert target.read_bytes() == b"cs-fmu"
+    assert zipfile.is_zipfile(target)
     assert len(calls) == 1
     command = calls[0]
     assert command[:3] == [sys.executable, "-m", "cs_fmu_packager"]
@@ -594,8 +601,11 @@ class _DummyBuilder:
     def __init__(self, builder_id: str) -> None:
         self.id = builder_id
 
+    def rank(self, part, architecture):
+        return None
+
     def handles(self, part, architecture) -> bool:
-        return False
+        return self.rank(part, architecture) is not None
 
     def build(self, node, context) -> ArtifactReceipt:
         raise AssertionError("selection must not build")
@@ -611,6 +621,7 @@ def test_registry_selects_builders_and_keeps_ssp_composite_only(
     builders = {
         builder_cls().id: builder_cls()
         for builder_cls in (
+            FmuBuilder,
             InteropBuilder,
             RprBuilder,
             CsvBuilder,
@@ -633,8 +644,123 @@ def test_registry_selects_builders_and_keeps_ssp_composite_only(
     )
 
     plain_node = _node(architecture, "PlainLeaf")
-    with pytest.raises(BuilderSelectionError):
-        registry.select(plain_node, architecture)
+    assert registry.select(plain_node, architecture) is builders["fmu"]
 
     composite_node = _node(architecture, "Composite", BuildScope.COMPOSITE)
     assert registry.select(composite_node, architecture) is ssp
+
+
+def test_fmu_builder_ranks_behind_producer_markers(
+    tmp_path: Path,
+) -> None:
+    architecture, _ = _load_model(tmp_path)
+    csv = CsvBuilder()
+    fmu = FmuBuilder()
+
+    csv_leaf = architecture.get_part_def("CsvLeaf")
+    plain_leaf = architecture.get_part_def("PlainLeaf")
+
+    assert csv.rank(csv_leaf, architecture) < fmu.rank(csv_leaf, architecture)
+    assert fmu.rank(plain_leaf, architecture) is not None
+
+
+PREBUILT_MODEL = """package PrebuiltFmus {
+  private import PysspCore::*;
+
+  attribute def ZipFmuMetadata :> FmuMetadata {
+    attribute source = "__FMU__";
+    attribute implementation = "CoSimulation";
+  }
+  attribute def UnpackedFmuMetadata :> FmuMetadata {
+    attribute source = "unpacked-fmu";
+    attribute implementation = "CoSimulation";
+  }
+  attribute def MissingFmuMetadata :> FmuMetadata {
+    attribute source = "missing.fmu";
+    attribute implementation = "CoSimulation";
+  }
+
+  part def ZipLeaf :> FmuModel {
+    attribute fmu_meta : ZipFmuMetadata;
+  }
+  part def UnpackedLeaf :> FmuModel {
+    attribute fmu_meta : UnpackedFmuMetadata;
+  }
+  part def MissingLeaf :> FmuModel {
+    attribute fmu_meta : MissingFmuMetadata;
+  }
+}
+"""
+
+
+def _prebuilt_model(tmp_path: Path):
+    prebuilt = tmp_path / "prebuilt.fmu"
+    _write_fmu(prebuilt)
+    model = tmp_path / "prebuilt.sysml"
+    model.write_text(
+        PREBUILT_MODEL.replace("__FMU__", prebuilt.as_posix()),
+        encoding="utf-8",
+    )
+    architecture = pycps_sysml.load(model, core_definitions())
+    return architecture, model
+
+
+def test_fmu_builder_validates_a_prebuilt_fmu_zip(
+    tmp_path: Path,
+) -> None:
+    architecture, source = _prebuilt_model(tmp_path)
+    context = _context(architecture, source, tmp_path / "out")
+
+    receipt = FmuBuilder().build(
+        _node(architecture, "ZipLeaf"), context
+    )
+
+    assert receipt == ArtifactReceipt(
+        kind="fmu", path=tmp_path / "prebuilt.fmu", identity="ZipLeaf"
+    )
+
+
+def test_fmu_builder_validates_an_extracted_fmu_directory(
+    tmp_path: Path,
+) -> None:
+    architecture, source = _prebuilt_model(tmp_path)
+    unpacked = tmp_path / "unpacked-fmu"
+    unpacked.mkdir()
+    (unpacked / "modelDescription.xml").write_text(
+        "<fmiModelDescription/>", encoding="utf-8"
+    )
+    context = _context(
+        architecture, source, tmp_path / "out"
+    )
+    context = BuildContext(
+        architecture=context.architecture,
+        composition=context.composition,
+        output_dir=context.output_dir,
+        architecture_path=context.architecture_path,
+        fmu_root=tmp_path,
+    )
+
+    receipt = FmuBuilder().build(
+        _node(architecture, "UnpackedLeaf"), context
+    )
+
+    assert receipt.path == unpacked
+
+
+def test_fmu_builder_reports_missing_source_and_runtime_shape(
+    tmp_path: Path,
+) -> None:
+    architecture, source = _prebuilt_model(tmp_path)
+    context = _context(architecture, source, tmp_path / "out")
+    with pytest.raises(FileNotFoundError, match="MissingLeaf"):
+        FmuBuilder().build(_node(architecture, "MissingLeaf"), context)
+
+
+def test_fmu_builder_rejects_non_fmu_zip(tmp_path: Path) -> None:
+    architecture, source = _prebuilt_model(tmp_path)
+    prebuilt = tmp_path / "prebuilt.fmu"
+    prebuilt.write_text("not-a-fmu", encoding="utf-8")
+    context = _context(architecture, source, tmp_path / "out")
+
+    with pytest.raises(ValueError, match="not a ZIP archive"):
+        FmuBuilder().build(_node(architecture, "ZipLeaf"), context)

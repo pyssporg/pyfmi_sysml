@@ -110,8 +110,18 @@ class SysmlFmuBuilder:
         self._handles_part = handles_part
         self._emit = emit
 
+    def rank(
+        self, part: PartDefinition, architecture: Architecture
+    ) -> tuple[int, ...] | None:
+        """Return ``(0,)`` when the predicate claims ``part``.
+
+        Predicate builders are more specific than inheritance-based generic
+        builders; use an explicit predicate when order among matches matters.
+        """
+        return (0,) if self._handles_part(part, architecture) else None
+
     def handles(self, part: PartDefinition, architecture: Architecture) -> bool:
-        return bool(self._handles_part(part, architecture))
+        return self.rank(part, architecture) is not None
 
     def build(self, node: BuildNode, context: BuildContext) -> ArtifactReceipt:
         from pycps_build.contract import ArtifactReceipt

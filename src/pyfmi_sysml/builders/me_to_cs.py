@@ -11,6 +11,7 @@ from pyfmi_sysml.builders._common import (
     MarkerBuilder,
     options_for,
     required_path,
+    validate_fmu_source,
 )
 
 if TYPE_CHECKING:
@@ -71,4 +72,5 @@ class MeToCsBuilder(MarkerBuilder):
                 f"cs_fmu_packager did not produce an FMU for part "
                 f"{part.name!r}: {target}"
             )
-        return ArtifactReceipt(kind="fmu", path=target, identity=part.name)
+        path = validate_fmu_source(target, part.name)
+        return ArtifactReceipt(kind="fmu", path=path, identity=part.name)

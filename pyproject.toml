@@ -31,6 +31,7 @@ dev = [
 pyfmi-sysml = "pyfmi_sysml.cli:main"
 
 [project.entry-points."pyssp.builders"]
+fmu = "pyfmi_sysml.builders.fmu:FmuBuilder"
 interop = "pyfmi_sysml.builders.interop:InteropBuilder"
 rpr = "pyfmi_sysml.builders.rpr:RprBuilder"
 csv = "pyfmi_sysml.builders.csv:CsvBuilder"
