@@ -122,6 +122,30 @@ def test_load_architecture_loads_once_with_ordered_deduplicated_roots(
 
 
 @pytest.mark.unit
+def test_load_architecture_can_omit_bundled_definition_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pycps_sysml
+
+    caller = tmp_path / "library.sysml"
+    loaded = object()
+    calls: list[tuple[object, tuple[Path, ...]]] = []
+
+    def load(source, *roots):
+        calls.append((source, roots))
+        return loaded
+
+    monkeypatch.setattr(pycps_sysml, "load", load)
+
+    result = load_architecture(
+        "model.sysml", includes=(caller,), core_definitions=False
+    )
+
+    assert result is loaded
+    assert calls == [("model.sysml", (caller,))]
+
+
+@pytest.mark.unit
 def test_pysspcore_root_is_supplied_when_imported(tmp_path: Path) -> None:
     """``:> FmuModel`` resolves with no root passed by the caller."""
     source = _write(tmp_path, _CORE_ONLY)

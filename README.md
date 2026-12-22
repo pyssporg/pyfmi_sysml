@@ -10,12 +10,19 @@ package's emitters. It also owns the interop adapter flow: `parse` extracts
 attribute values from the reduction and maps them to a `ModelSpec`, and
 `generate_adapter` emits the generated model tree through interop's public
 `generate_model`.
-`load_architecture` makes one `pycps_sysml.load` call with caller include roots
-first and the bundled `PysspCore`, `PyfmiInterop`, and `PyfmiProducers` roots
-appended, deduplicated by resolved path. The conditional `load_with_definitions`
-and `load_with_interop` helpers retain their import-driven policy. Export
-selection ignores the bundled `FmuInterop` role unless the authored architecture
-imports `PyfmiInterop`; direct import and explicit composition still select it.
+`load_architecture(source, *, includes=(), core_definitions=True, composition=None,
+selections=None)` makes one `pycps_sysml.load` call. With core definitions enabled,
+caller include roots come first and the bundled `PysspCore`, `PyfmiInterop`, and
+`PyfmiProducers` roots are appended, deduplicated by resolved path; with them
+disabled, only caller roots are passed unchanged. When `composition` is supplied,
+non-empty `selections` resolve its variation points with `SSP_ROLES` and enforce
+constraints, matching `pyssp_sysml.generate_ssp`; the returned selected
+architecture is ready for `build_graph` and builders. Configuration names remain
+provenance, never a substitute for explicit selections. The conditional
+`load_with_definitions` and `load_with_interop` helpers retain their import-driven
+policy. Export selection ignores the bundled `FmuInterop` role unless the authored
+architecture imports `PyfmiInterop`; direct import and explicit composition still
+select it.
 The FMI interface model, its emitters, and `pyfmi package` live in
 `pyfmi_interfaces`; `pyfmi_interop` owns the protobuf `ModelSpec` and the adapter
 model on one versioned wire, and takes only its FMI facade from
@@ -90,10 +97,13 @@ Also exported: `load_model`, `load_architecture`, `model_from_architecture`,
 `pyfmi_sysml.builder` is the bridge for a producer builder implementing
 `pycps_build.Builder`: `spec_for_part` and `reduction_for_part` convert one
 SysML part to the parser-free `ModelSpec` and `Reduction`, `target_for_part`
-resolves the authored `fmu_meta.source` (relative to `BuildContext.fmu_root` or
-the cwd, falling back to `output_dir/<part>.fmu`), and `SysmlFmuBuilder` wraps
-a `handles` predicate and an `emit(ModelSpec, Path)` callback into a reusable
-builder that returns an `ArtifactReceipt`.
+resolves a relative authored `fmu_meta.source` beneath `BuildContext.output_dir`
+at that same normalized relative path (falling back to `output_dir/<part>.fmu`),
+and `SysmlFmuBuilder` wraps a `handles` predicate and an `emit(ModelSpec, Path)`
+callback into a reusable builder that returns an `ArtifactReceipt`. Absolute
+production targets and relative targets whose normalization escapes through
+`..` are rejected before output directories are created. Neither `fmu_root` nor
+the cwd is a production target root.
 
 `pyfmi_sysml.builders` provides six concrete wrappers, one module
 each (`fmu.py`, `interop.py`, `rpr.py`, `csv.py`, `scenario.py`,
@@ -122,7 +132,10 @@ CMake/vcpkg/SUNDIALS and is not verified end to end in this workspace.
 
 Every producer builder validates its written FMU through the shared FMU-shape
 check before returning a receipt. `FmuBuilder` applies the same check to an
-already-authored FMU and never writes or copies it. `pyfmi_sysml` owns no
+already-authored absolute source, or to a relative source beneath an explicit
+`BuildContext.fmu_root`; a relative source without that root is rejected rather
+than resolved through the cwd. It never writes, stages, or copies the artifact.
+`pyfmi_sysml` owns no
 registry and registers no `ssp` entry point. The builders above are concrete
 wrappers resolved by `pycps_build.BuilderRegistry`; lower inheritance rank wins,
 with marker producers ranked ahead of the generic `FmuModel` claim. The default

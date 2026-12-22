@@ -129,23 +129,55 @@ def load_architecture(
     source: str | Path,
     *,
     includes: Iterable[str | Path] = (),
+    core_definitions: bool = True,
+    composition: str | None = None,
+    selections: Mapping[str, str] | None = None,
 ) -> Any:
-    """Load a SysML v2 file or directory into an ``Architecture``.
+    """Load and optionally select a SysML v2 ``Architecture``.
 
     ``includes`` are extra package roots (files or directories) merged into the
     load, so a model can import a library that defines its FMU base or the
-    exported leaf itself. Caller roots come first, followed by the bundled
-    ``PysspCore``, ``PyfmiInterop``, and ``PyfmiProducers`` roots. The combined
-    sequence is deduplicated by resolved path and passed to one
-    :func:`pycps_sysml.load` call. Call this once to export several units from
-    the same parse, passing each name to :func:`model_from_architecture` as
-    ``composition=``.
+    exported leaf itself. With ``core_definitions=True``, caller roots come
+    first, followed by the bundled ``PysspCore``, ``PyfmiInterop``, and
+    ``PyfmiProducers`` roots; the combined sequence is deduplicated by resolved
+    path. With ``core_definitions=False``, only the caller roots are passed to
+    :func:`pycps_sysml.load`, unchanged. Either policy performs exactly one
+    load.
+
+    When ``composition`` is supplied, non-empty ``selections`` resolve its
+    variation points with the same ``SSP_ROLES`` policy and constraint
+    enforcement as :func:`pyssp_sysml.generate_ssp`; the returned architecture
+    is the selected one to pass to ``build_graph`` and builders. An explicit
+    selection map is required: configuration names remain provenance and do
+    not select a variant. ``selections`` without ``composition`` is an error.
+    Without ``composition`` the loaded architecture is returned unchanged.
     """
 
+    if selections and composition is None:
+        raise ValueError("composition is required when selections are provided")
+
     pycps_sysml, _ = _require_sysml()
-    roots = tuple(includes) + include_roots()
-    unique_roots = dict.fromkeys(Path(root).resolve() for root in roots)
-    return pycps_sysml.load(source, *unique_roots)
+    roots = tuple(includes)
+    if core_definitions:
+        roots += include_roots()
+        roots = tuple(dict.fromkeys(Path(root).resolve() for root in roots))
+    architecture = pycps_sysml.load(source, *roots)
+    if composition is None:
+        return architecture
+
+    from pycps_sysml.parameters.constraints import enforce_constraints
+
+    system = architecture.get_part_def(composition)
+    canonical = None
+    if selections:
+        from pycps_sysml.metadata.roles import SSP_ROLES
+        from pycps_sysml.parameters.variation import resolve_selected
+
+        architecture, canonical = resolve_selected(
+            architecture, system, selections, roles=SSP_ROLES
+        )
+    enforce_constraints(architecture, composition, canonical)
+    return architecture
 
 
 def load_model(

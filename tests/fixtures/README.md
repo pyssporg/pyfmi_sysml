@@ -29,6 +29,7 @@ included root is one more directory passed to `pycps_sysml.load`.
 | `bus` | no parameters, seven ports, an `inout` port, reused payloads | 20 |
 | `generator` | a direct `:> FmuModel` definition with no container root | 3 |
 | `packages` | a two-root load: an included part definition with parts, and one bare name in both packages | 3 |
+| `selection` | an explicit variant selection plus an include-only prebuilt FMU | 2 |
 
 ## Naming rule
 

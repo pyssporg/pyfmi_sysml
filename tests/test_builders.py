@@ -140,6 +140,7 @@ def _context(
     source: Path,
     output_dir: Path,
     builder_options=None,
+    fmu_root: Path | None = None,
 ) -> BuildContext:
     return BuildContext(
         architecture=architecture,
@@ -147,6 +148,7 @@ def _context(
         output_dir=output_dir,
         architecture_path=source,
         builder_options=builder_options or {},
+        fmu_root=fmu_root,
     )
 
 
@@ -728,14 +730,7 @@ def test_fmu_builder_validates_an_extracted_fmu_directory(
         "<fmiModelDescription/>", encoding="utf-8"
     )
     context = _context(
-        architecture, source, tmp_path / "out"
-    )
-    context = BuildContext(
-        architecture=context.architecture,
-        composition=context.composition,
-        output_dir=context.output_dir,
-        architecture_path=context.architecture_path,
-        fmu_root=tmp_path,
+        architecture, source, tmp_path / "out", fmu_root=tmp_path
     )
 
     receipt = FmuBuilder().build(
@@ -745,11 +740,29 @@ def test_fmu_builder_validates_an_extracted_fmu_directory(
     assert receipt.path == unpacked
 
 
+def test_fmu_builder_rejects_relative_source_without_fmu_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    architecture, source = _prebuilt_model(tmp_path)
+    unpacked = tmp_path / "unpacked-fmu"
+    unpacked.mkdir()
+    (unpacked / "modelDescription.xml").write_text(
+        "<fmiModelDescription/>", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    context = _context(architecture, source, tmp_path / "out")
+
+    with pytest.raises(ValueError, match="fmu_root"):
+        FmuBuilder().build(_node(architecture, "UnpackedLeaf"), context)
+
+
 def test_fmu_builder_reports_missing_source_and_runtime_shape(
     tmp_path: Path,
 ) -> None:
     architecture, source = _prebuilt_model(tmp_path)
-    context = _context(architecture, source, tmp_path / "out")
+    context = _context(
+        architecture, source, tmp_path / "out", fmu_root=tmp_path
+    )
     with pytest.raises(FileNotFoundError, match="MissingLeaf"):
         FmuBuilder().build(_node(architecture, "MissingLeaf"), context)
 

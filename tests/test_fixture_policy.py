@@ -26,6 +26,7 @@ SUBJECTS = (
     "generator",
     "minimal",
     "packages",
+    "selection",
     "sensor",
 )
 

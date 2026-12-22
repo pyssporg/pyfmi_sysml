@@ -9,18 +9,25 @@ All notable changes to this project will be documented in this file.
 - Add `FmuBuilder` (`fmu`), a generic `FmuModel` validator selected by the
   inheritance rank. It checks the declared source is an extracted FMU directory
   or a ZIP with `modelDescription.xml` and returns an `fmu` receipt without
-  writing or copying the artifact. Producer builders run the same validation
-  on their outputs.
+  writing or copying the artifact. Relative sources require an explicit
+  `BuildContext.fmu_root`; the cwd is never a fallback. Producer builders run
+  the same validation on their outputs.
 - Re-export `producers_definitions()` and add `PyfmiProducers` to the
   conditional include roots, so the shared CSV and scenario FMU bases and their
   default parameter ports load only when a model imports them.
 
 ### Changed
 
-- `load_architecture` now calls `pycps_sysml.load` once with ordered,
-  resolved-path-deduplicated caller and bundled definition roots. The
-  conditional `load_with_definitions`/`load_with_interop` helpers are unchanged;
-  implicit export selection ignores an unused bundled `FmuInterop` role.
+- `load_architecture` calls `pycps_sysml.load` once with ordered,
+  resolved-path-deduplicated caller and bundled definition roots by default;
+  `core_definitions=False` passes only caller roots unchanged. Optional
+  `composition` and `selections` apply `pyssp_sysml`-compatible variation
+  resolution and constraint enforcement before graph planning. The conditional
+  `load_with_definitions`/`load_with_interop` helpers are unchanged; implicit
+  export selection ignores an unused bundled `FmuInterop` role.
+- Producer targets from relative `fmu_meta.source` now stay beneath
+  `BuildContext.output_dir`; absolute targets and normalized `..` escapes are
+  rejected instead of writing to `fmu_root`, the cwd, or an external path.
 - Builders now implement `rank(part, architecture)` for inheritance-based
   selection; marker producers rank ahead of the generic `FmuModel` validator.
 - Pin `pycps-sysml-definitions` to its v0.3.0 release wheel.

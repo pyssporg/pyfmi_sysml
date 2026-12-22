@@ -14,6 +14,7 @@ intact.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -72,12 +73,14 @@ def target_for_part(
     part: PartDefinition,
     context: BuildContext,
 ) -> Path:
-    """Where the FMU for ``part`` is written.
+    """Return the confined output path at which ``part`` is produced.
 
-    An authored ``fmu_meta.source`` wins: an absolute path is used as-is and a
-    relative one resolves against ``context.fmu_root``, or the current working
-    directory when ``fmu_root`` is ``None``. Without a source the target falls
-    back to ``context.output_dir / "<part>.fmu"``.
+    An authored relative ``fmu_meta.source`` is normalized beneath
+    ``context.output_dir`` at that same relative path. Absolute sources and
+    relative sources whose normalization escapes through ``..`` are rejected.
+    ``context.fmu_root`` and the current working directory are never production
+    target roots. Without a source the target falls back to
+    ``context.output_dir / "<part>.fmu"``.
     """
     from pycps_sysml.metadata.fmu_metadata import fmu_metadata
 
@@ -85,9 +88,17 @@ def target_for_part(
     if metadata is not None and metadata.source:
         source = Path(metadata.source)
         if source.is_absolute():
-            return source
-        root = context.fmu_root if context.fmu_root is not None else Path.cwd()
-        return root / source
+            raise ValueError(
+                f"{part.name}: absolute FMU production target is not allowed: "
+                f"{source}; use a path relative to output_dir"
+            )
+        normalized = Path(os.path.normpath(source))
+        if normalized.parts[:1] == ("..",):
+            raise ValueError(
+                f"{part.name}: relative FMU production target {source} escapes "
+                f"output_dir {context.output_dir}"
+            )
+        return context.output_dir / normalized
     return context.output_dir / f"{part.name}.fmu"
 
 

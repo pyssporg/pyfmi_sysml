@@ -45,7 +45,12 @@ class FmuBuilder:
             )
         path = Path(metadata.source)
         if not path.is_absolute():
-            root = context.fmu_root if context.fmu_root is not None else Path.cwd()
-            path = root / path
+            if context.fmu_root is None:
+                raise ValueError(
+                    f"{part.name}: relative FMU source {path} requires an "
+                    "explicit BuildContext.fmu_root; the current working "
+                    "directory is not a source root"
+                )
+            path = context.fmu_root / path
         source = validate_fmu_source(path, part.name)
         return ArtifactReceipt(kind="fmu", path=source, identity=part.name)

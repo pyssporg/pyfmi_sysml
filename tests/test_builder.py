@@ -18,6 +18,7 @@ from pycps_build import (
     BuildScope,
     Builder,
     BuilderRegistry,
+    build_graph,
 )
 from pyfmi_interfaces.core import Reduction
 from pyfmi_interop.core import ModelSpec
@@ -76,35 +77,37 @@ def test_reduction_for_part_returns_a_reduction() -> None:
     assert reduction.component.name == "Generator"
 
 
-def test_target_for_part_resolves_relative_source_against_fmu_root(
+def test_target_for_part_resolves_relative_source_against_output_dir(
     tmp_path: Path,
 ) -> None:
     architecture, part = _generator_architecture()
-    fmu_root = tmp_path / "fmu_root"
+    output_dir = tmp_path / "out"
     context = _context(
-        architecture, output_dir=tmp_path / "out", fmu_root=fmu_root
+        architecture,
+        output_dir=output_dir,
+        fmu_root=tmp_path / "read-only-fmus",
     )
 
     target = target_for_part(architecture, part, context)
 
-    assert target == fmu_root / "build" / "Generator.fmu"
+    assert target == output_dir / "build" / "Generator.fmu"
 
 
-def test_target_for_part_resolves_relative_source_against_cwd(
+def test_target_for_part_relative_source_does_not_use_cwd(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     architecture, part = _generator_architecture()
     monkeypatch.chdir(tmp_path)
-    context = _context(architecture, output_dir=tmp_path / "out")
+    output_dir = tmp_path / "out"
+    context = _context(architecture, output_dir=output_dir)
 
     target = target_for_part(architecture, part, context)
 
-    assert target == Path.cwd() / "build" / "Generator.fmu"
+    assert target == output_dir / "build" / "Generator.fmu"
 
 
-def test_target_for_part_keeps_an_absolute_source(tmp_path: Path) -> None:
-    absolute = tmp_path / "external" / "Leaf.fmu"
-    model = f"""package Absolute {{
+def _source_architecture(tmp_path: Path, source_path: str):
+    model = f"""package ProducedTarget {{
   private import ScalarValues::*;
   private import PysspCore::*;
 
@@ -113,7 +116,7 @@ def test_target_for_part_keeps_an_absolute_source(tmp_path: Path) -> None:
   }}
 
   attribute def LeafFmu :> FmuMetadata {{
-    attribute source = "{absolute.as_posix()}";
+    attribute source = "{source_path}";
   }}
 
   part def Leaf :> FmuModel {{
@@ -122,10 +125,15 @@ def test_target_for_part_keeps_an_absolute_source(tmp_path: Path) -> None:
   }}
 }}
 """
-    source = tmp_path / "absolute.sysml"
+    source = tmp_path / "target.sysml"
     source.write_text(model, encoding="utf-8")
     architecture = load_architecture(source)
-    part = architecture.get_part_def("Leaf")
+    return architecture, architecture.get_part_def("Leaf")
+
+
+def test_target_for_part_rejects_an_absolute_source(tmp_path: Path) -> None:
+    absolute = tmp_path / "external" / "Leaf.fmu"
+    architecture, part = _source_architecture(tmp_path, absolute.as_posix())
     context = _context(
         architecture,
         composition="Leaf",
@@ -133,9 +141,51 @@ def test_target_for_part_keeps_an_absolute_source(tmp_path: Path) -> None:
         fmu_root=tmp_path / "fmu_root",
     )
 
-    target = target_for_part(architecture, part, context)
+    with pytest.raises(ValueError, match="absolute"):
+        target_for_part(architecture, part, context)
 
-    assert target == absolute
+
+@pytest.mark.parametrize("source", ["../escape.fmu", "nested/../../escape.fmu"])
+def test_target_for_part_rejects_relative_output_escapes(
+    tmp_path: Path, source: str
+) -> None:
+    architecture, part = _source_architecture(tmp_path, source)
+    context = _context(
+        architecture,
+        composition="Leaf",
+        output_dir=tmp_path / "out",
+    )
+
+    with pytest.raises(ValueError, match="escapes"):
+        target_for_part(architecture, part, context)
+
+
+def test_selected_architecture_drives_graph_membership_and_targets(
+    tmp_path: Path,
+) -> None:
+    architecture = load_architecture(
+        fixture_path("selection", "selection.sysml"),
+        includes=(fixture_path("selection", "support"),),
+        composition="Root",
+        selections={"leaf": "alternativeLeaf"},
+    )
+    graph = build_graph(architecture, "Root")
+    output_dir = tmp_path / "out"
+    context = _context(
+        architecture,
+        composition="Root",
+        output_dir=output_dir,
+        fmu_root=tmp_path / "read-only-fmus",
+    )
+
+    assert "SelectionSupport::IncludedLeaf" in architecture.part_definitions
+    assert {node.part_def.name for node in graph.nodes} == {
+        "Root",
+        "AlternativeLeaf",
+    }
+    assert target_for_part(
+        architecture, architecture.get_part_def("AlternativeLeaf"), context
+    ) == output_dir / "alternatives" / "Alternative.fmu"
 
 
 def test_target_for_part_falls_back_to_output_dir_without_source(
@@ -189,7 +239,7 @@ def test_sysml_fmu_builder_emits_and_returns_a_receipt(
 
     receipt = builder.build(node, context)
 
-    expected = fmu_root / "build" / "Generator.fmu"
+    expected = output_dir / "build" / "Generator.fmu"
     assert receipt == ArtifactReceipt(
         kind="fmu", path=expected, identity="Generator"
     )
