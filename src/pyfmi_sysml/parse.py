@@ -63,7 +63,7 @@ from pyfmi_interop.core import (
     unit_from_attributes,
 )
 from pyfmi_interop.core.ir import deterministic_guid
-from pyfmi_sysml.definitions import load_with_definitions
+from pycps_sysml_definitions import include_roots
 
 if TYPE_CHECKING:
     from pyfmi_interfaces.core import Reduction
@@ -134,15 +134,18 @@ def load_architecture(
 
     ``includes`` are extra package roots (files or directories) merged into the
     load, so a model can import a library that defines its FMU base or the
-    exported leaf itself.  The bundled ``PysspCore``, ``PyfmiInterop``, and
-    ``PyfmiProducers`` vocabularies are added to the roots only when the
-    architecture imports them, exactly as in :func:`load_model`.  Call this once
-    to export several units from the same parse, passing each name to
-    :func:`model_from_architecture` as ``composition=``.
+    exported leaf itself. Caller roots come first, followed by the bundled
+    ``PysspCore``, ``PyfmiInterop``, and ``PyfmiProducers`` roots. The combined
+    sequence is deduplicated by resolved path and passed to one
+    :func:`pycps_sysml.load` call. Call this once to export several units from
+    the same parse, passing each name to :func:`model_from_architecture` as
+    ``composition=``.
     """
 
     pycps_sysml, _ = _require_sysml()
-    return load_with_definitions(source, pycps_sysml.load, includes=includes)
+    roots = tuple(includes) + include_roots()
+    unique_roots = dict.fromkeys(Path(root).resolve() for root in roots)
+    return pycps_sysml.load(source, *unique_roots)
 
 
 def load_model(

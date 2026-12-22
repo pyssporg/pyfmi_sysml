@@ -83,10 +83,11 @@ def architecture(
     load, so a model can import a library that defines its FMU base or the
     exported leaf itself.  They apply only when ``source`` must be loaded: an
     already loaded architecture is returned unchanged and a non-empty
-    ``includes`` is refused rather than silently dropped.  The bundled
-    ``PysspCore`` and ``PyfmiInterop`` libraries join the roots only when the
-    architecture imports them, the same policy as
-    :func:`pyfmi_sysml.load_architecture`.
+    ``includes`` is refused rather than silently dropped. This reduction entry
+    point keeps the conditional bundled-root policy of
+    :func:`pyfmi_sysml.load_with_definitions`;
+    :func:`pyfmi_sysml.load_architecture` instead loads every bundled root in
+    one call.
     """
     from pycps_sysml import Architecture, load
 
@@ -287,6 +288,7 @@ _NON_EXPORTABLE_FMU_ROLES = frozenset(
         "PyfmiProducers::ScenarioComponent",
     }
 )
+_INTEROP_FMU_ROLE = "PyfmiInterop::FmuInterop"
 
 
 def _fmu_leaves(
@@ -304,8 +306,11 @@ def _fmu_leaves(
 
     A definition an included package owns is still a candidate: a library may
     define the FMU another model packages, and the candidate is selected by
-    the same rule. Only the explicitly qualified abstract producer roles are
-    excluded directly, whether concreted or not; unrelated siblings are not.
+    the same rule. The explicitly qualified abstract producer roles are always
+    excluded. The bundled interop role is excluded only when the architecture
+    does not import ``PyfmiInterop``: eager definition roots must not create an
+    export unit, while a deliberate import keeps direct ``FmuInterop`` export.
+    Explicit composition bypasses this implicit leaf selection.
     """
     keys = {architecture.stored_key(definition) for definition in candidates}
     ancestors: set[str] = set()
@@ -330,6 +335,7 @@ def _fmu_leaves(
         for definition in candidates
         if (key := architecture.stored_key(definition)) not in ancestors
         and key not in _NON_EXPORTABLE_FMU_ROLES
+        and (key != _INTEROP_FMU_ROLE or "PyfmiInterop" in architecture.imports)
     ]
 
 
@@ -351,8 +357,9 @@ def fmu_units(architecture: Architecture) -> list[PartDefinition]:
 
     This is the line-up ``resolve_system`` chooses from when ``composition=``
     is omitted, exposed for a caller that exports each unit in turn: shared role
-    bases are dropped, the ``FmuModel`` marker is never included, and several
-    siblings are returned instead of refused. Sorting on the bare name first
+    bases and an unimported bundled ``FmuInterop`` role are dropped, the
+    ``FmuModel`` marker is never included, and several siblings are returned
+    instead of refused. Sorting on the bare name first
     and the stored key second keeps equal names in different packages stable.
     Pass each name back as ``components(architecture, composition=...)``.
     """

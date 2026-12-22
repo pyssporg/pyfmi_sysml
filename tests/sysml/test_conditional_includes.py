@@ -1,10 +1,9 @@
-"""Contract: a load supplies a vocabulary root only when the model imports it.
+"""Contract: the public architecture load is eager, once, and export-stable.
 
-The composition policy makes ``PysspCore`` and ``PyfmiInterop`` include roots,
-not definitions every model inherits.  The public source-taking entry points
-add each root when the architecture imports it, so a model that imports a
-vocabulary never passes its root by hand, and a model that imports neither
-keeps the export unit it selected before.
+``load_architecture`` supplies caller roots followed by every bundled vocabulary
+root in one low-level load. The conditional ``load_with_*`` helpers remain
+separate. Export selection ignores the otherwise unused bundled interop role so
+eager definitions do not change a model's implicit export unit.
 """
 
 from __future__ import annotations
@@ -12,8 +11,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pycps_sysml_definitions import include_roots
 
-from pyfmi_sysml import fmu_units, load_architecture, parse, to_reduction
+from pyfmi_sysml import (
+    fmu_units,
+    load_architecture,
+    parse,
+    resolve_system,
+    to_reduction,
+)
 
 pytestmark = pytest.mark.sysml
 
@@ -80,6 +86,42 @@ def _write(tmp_path: Path, text: str) -> Path:
 
 
 @pytest.mark.unit
+def test_load_architecture_loads_once_with_ordered_deduplicated_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pycps_sysml
+
+    caller = tmp_path / "library.sysml"
+    caller_alias = tmp_path / "nested" / ".." / caller.name
+    bundled = include_roots()
+    loaded = object()
+    calls: list[tuple[object, tuple[Path, ...]]] = []
+
+    def load(source, *roots):
+        calls.append((source, roots))
+        return loaded
+
+    monkeypatch.setattr(pycps_sysml, "load", load)
+
+    result = load_architecture(
+        "model.sysml", includes=(bundled[1], caller, caller_alias)
+    )
+
+    assert result is loaded
+    assert calls == [
+        (
+            "model.sysml",
+            (
+                bundled[1].resolve(),
+                caller.resolve(),
+                bundled[0].resolve(),
+                bundled[2].resolve(),
+            ),
+        )
+    ]
+
+
+@pytest.mark.unit
 def test_pysspcore_root_is_supplied_when_imported(tmp_path: Path) -> None:
     """``:> FmuModel`` resolves with no root passed by the caller."""
     source = _write(tmp_path, _CORE_ONLY)
@@ -115,16 +157,38 @@ def test_both_roots_are_supplied_when_both_are_imported(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_an_import_free_model_keeps_the_export_unit(tmp_path: Path) -> None:
-    """Neither root joins, so the selected unit is the direct parse's."""
+    """Eager roots do not replace the direct parse's component or identity."""
     pycps = pytest.importorskip("pycps_sysml")
     source = _write(tmp_path, _NEITHER)
 
     before = to_reduction(pycps.load(source))
     architecture = load_architecture(source)
-    after = to_reduction(source)
+    after = to_reduction(architecture)
 
-    assert architecture.imports == {}
-    assert "PysspCore::FmuModel" not in architecture.part_definitions
-    assert "PyfmiInterop::FmuInterop" not in architecture.part_definitions
-    assert after.component.name == before.component.name
+    assert "PyfmiInterop::FmuInterop" in architecture.part_definitions
+    assert fmu_units(architecture) == []
+    assert after.component == before.component
     assert after.identity == before.identity
+
+
+@pytest.mark.unit
+def test_directly_imported_fmuinterop_remains_an_export_unit(
+    tmp_path: Path,
+) -> None:
+    source = _write(
+        tmp_path,
+        """package DirectInterop {
+  private import PyfmiInterop::*;
+}
+""",
+    )
+
+    architecture = load_architecture(source)
+    reduction = to_reduction(architecture)
+
+    assert [architecture.stored_key(unit) for unit in fmu_units(architecture)] == [
+        "PyfmiInterop::FmuInterop"
+    ]
+    assert reduction.component.name == "FmuInterop"
+    assert reduction.identity.model_name == "FmuInterop"
+    assert resolve_system(architecture, "FmuInterop").name == "FmuInterop"

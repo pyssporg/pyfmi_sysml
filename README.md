@@ -10,11 +10,15 @@ package's emitters. It also owns the interop adapter flow: `parse` extracts
 attribute values from the reduction and maps them to a `ModelSpec`, and
 `generate_adapter` emits the generated model tree through interop's public
 `generate_model`.
-`load_with_interop` and the shared include policies live here, not in the
-vocabulary package: `PysspCore`, `PyfmiInterop`, and `PyfmiProducers` are
-included only when the model imports them. The FMI interface model, its emitters, and `pyfmi package`
-live in `pyfmi_interfaces`; `pyfmi_interop` owns the protobuf `ModelSpec` and the
-adapter model on one versioned wire, and takes only its FMI facade from
+`load_architecture` makes one `pycps_sysml.load` call with caller include roots
+first and the bundled `PysspCore`, `PyfmiInterop`, and `PyfmiProducers` roots
+appended, deduplicated by resolved path. The conditional `load_with_definitions`
+and `load_with_interop` helpers retain their import-driven policy. Export
+selection ignores the bundled `FmuInterop` role unless the authored architecture
+imports `PyfmiInterop`; direct import and explicit composition still select it.
+The FMI interface model, its emitters, and `pyfmi package` live in
+`pyfmi_interfaces`; `pyfmi_interop` owns the protobuf `ModelSpec` and the adapter
+model on one versioned wire, and takes only its FMI facade from
 `pyfmi_interfaces`. This package is the composition layer that owns the SysML
 reader and the source-taking command line.
 
@@ -95,9 +99,8 @@ builder that returns an `ArtifactReceipt`.
 each (`fmu.py`, `interop.py`, `rpr.py`, `csv.py`, `scenario.py`,
 `me_to_cs.py`) sharing common helpers in `_common.py`. The `CsvComponent` and
 `ScenarioComponent` FMU bases and their default parameter ports ship in the
-shared `producers.sysml` vocabulary (`package PyfmiProducers`) and are included
-only when the model imports `PyfmiProducers`. Each wrapper declares a
-`pyssp.builders` entry point, imports its producer package and the
+shared `producers.sysml` vocabulary (`package PyfmiProducers`). Each wrapper
+declares a `pyssp.builders` entry point, imports its producer package and the
 `pycps_sysml` dialect helpers lazily, and reads per-part settings from
 `BuildContext.builder_options` keyed by `node.part_def.name`:
 

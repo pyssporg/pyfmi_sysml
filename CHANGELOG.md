@@ -17,6 +17,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `load_architecture` now calls `pycps_sysml.load` once with ordered,
+  resolved-path-deduplicated caller and bundled definition roots. The
+  conditional `load_with_definitions`/`load_with_interop` helpers are unchanged;
+  implicit export selection ignores an unused bundled `FmuInterop` role.
 - Builders now implement `rank(part, architecture)` for inheritance-based
   selection; marker producers rank ahead of the generic `FmuModel` validator.
 - Pin `pycps-sysml-definitions` to its v0.3.0 release wheel.
