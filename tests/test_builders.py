@@ -16,8 +16,6 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-import pycps_sysml
-from pycps_sysml_definitions import core_definitions
 import pytest
 
 from pycps_build import (
@@ -42,6 +40,7 @@ from pyfmi_sysml import (
     MeToCsBuilder,
     RprBuilder,
     ScenarioBuilder,
+    load_architecture,
 )
 from pyfmi_sysml import builders as builders_module
 from pyfmi_sysml.builders import me_to_cs as me_to_cs_module
@@ -51,10 +50,9 @@ pytestmark = pytest.mark.unit
 MODEL = """package Builders {
   private import ScalarValues::*;
   private import PysspCore::*;
+  private import PyfmiProducers::*;
 
   part def FmuInterop :> FmuModel;
-  part def CsvComponent;
-  part def ScenarioComponent;
   part def MeToCsComponent;
   part def RprEntity :> FmuModel;
   attribute def RprContract;
@@ -73,13 +71,13 @@ MODEL = """package Builders {
 
   part def InteropDerived :> InteropLeaf;
 
-  part def CsvLeaf :> CsvComponent, FmuModel {
+  part def CsvLeaf :> CsvComponent {
     out port y : Signal;
   }
 
   part def CsvDerived :> CsvLeaf;
 
-  part def ScenarioLeaf :> ScenarioComponent, FmuModel {
+  part def ScenarioLeaf :> ScenarioComponent {
     out port y : Signal;
   }
 
@@ -124,7 +122,7 @@ TOP_LEVEL_FORBIDDEN = (
 def _load_model(tmp_path: Path):
     source = tmp_path / "builders.sysml"
     source.write_text(MODEL, encoding="utf-8")
-    architecture = pycps_sysml.load(source, core_definitions())
+    architecture = load_architecture(source)
     return architecture, source
 
 
@@ -701,7 +699,7 @@ def _prebuilt_model(tmp_path: Path):
         PREBUILT_MODEL.replace("__FMU__", prebuilt.as_posix()),
         encoding="utf-8",
     )
-    architecture = pycps_sysml.load(model, core_definitions())
+    architecture = load_architecture(model)
     return architecture, model
 
 

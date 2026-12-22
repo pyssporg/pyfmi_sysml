@@ -33,6 +33,7 @@ from pyfmi_sysml.definitions import (
     interop_definitions,
     load_with_definitions,
     load_with_interop,
+    producers_definitions,
 )
 from pyfmi_sysml.generate import (
     generate_c_headers,
@@ -100,6 +101,7 @@ __all__ = [
     "load_model",
     "load_with_definitions",
     "load_with_interop",
+    "producers_definitions",
     "model_from_architecture",
     "model_from_sysml",
     "parse",

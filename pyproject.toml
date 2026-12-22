@@ -17,7 +17,7 @@ dependencies = [
   "pycps_sysml @ https://github.com/pyssporg/pycps_sysml/releases/download/v0.4.0/pycps_sysml-0.4.0-py3-none-any.whl",
   "pyfmi-interfaces @ https://github.com/pyssporg/pyfmi_interfaces/releases/download/v0.7.0/pyfmi_interfaces-0.7.0-py3-none-any.whl",
   "pyfmi-interop @ https://github.com/pyssporg/pyfmi_interop/releases/download/v0.8.0/pyfmi_interop-0.8.0-py3-none-linux_x86_64.whl",
-  "pycps-sysml-definitions @ https://github.com/pyssporg/pycps_sysml_definitions/releases/download/v0.2.0/pycps_sysml_definitions-0.2.0-py3-none-any.whl",
+  "pycps-sysml-definitions @ https://github.com/pyssporg/pycps_sysml_definitions/releases/download/v0.3.0/pycps_sysml_definitions-0.3.0-py3-none-any.whl",
 ]
 
 [project.optional-dependencies]

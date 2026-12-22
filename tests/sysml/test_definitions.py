@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from conftest import fixture_path
-from pyfmi_sysml import interop_definitions
+from pyfmi_sysml import interop_definitions, producers_definitions
 
 pytestmark = pytest.mark.sysml
 
@@ -73,6 +75,108 @@ def test_interop_definitions_declares_the_shared_vocabulary():
 
 
 
+@pytest.mark.unit
+def test_producers_definitions_is_a_bundled_file():
+    path = producers_definitions()
+
+    assert path.name == "producers.sysml"
+    assert path.parent.name == "pycps_sysml_definitions"
+    assert path.is_file()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("component_name", "parameters_name", "attribute_name"),
+    (
+        ("CsvComponent", "CsvSourceParameters", "csv_path"),
+        ("ScenarioComponent", "ScenarioParameters", "scenario_input"),
+    ),
+)
+def test_producers_definitions_declares_the_shared_vocabulary(
+    component_name: str, parameters_name: str, attribute_name: str
+) -> None:
+    pycps = pytest.importorskip("pycps_sysml")
+    architecture = pycps.load(producers_definitions(), pycps.core_definitions())
+
+    assert architecture.package_name == "PyfmiProducers"
+
+    parameters = next(
+        definition
+        for definition in architecture.port_definitions.values()
+        if definition.name == parameters_name
+    )
+    assert "ParameterInterface" in parameters.specializes
+    assert set(parameters.attributes) == {attribute_name}
+    assert parameters.attributes[attribute_name].type_name == "String"
+
+    model = next(
+        definition
+        for definition in architecture.part_definitions.values()
+        if definition.name == component_name
+    )
+    assert "FmuModel" in model.specializes
+    port = model.ports["parameters"]
+    assert port.direction == "in"
+    assert port.type_name == parameters_name
+    assert "fmu_meta" not in model.attributes
+    assert "fmu_meta" in pycps.effective_members(architecture, model).attributes
+
+
+@pytest.mark.unit
+def test_only_a_concreted_producer_is_an_export_unit(tmp_path: Path) -> None:
+    from pyfmi_sysml import fmu_units, load_architecture
+
+    source = tmp_path / "one_producer.sysml"
+    source.write_text(
+        """package OneProducer {
+  private import PyfmiProducers::*;
+
+  part def CsvLeaf :> CsvComponent;
+}
+""",
+        encoding="utf-8",
+    )
+
+    architecture = load_architecture(source)
+
+    assert [definition.name for definition in fmu_units(architecture)] == ["CsvLeaf"]
+
+
+@pytest.mark.unit
+def test_included_sibling_with_the_same_base_remains_an_export_unit(
+    tmp_path: Path,
+) -> None:
+    from pyfmi_sysml import fmu_units, load_architecture
+
+    library = tmp_path / "library.sysml"
+    library.write_text(
+        """package PyfmiProducers {
+  private import PysspCore::*;
+
+  part def Standalone :> FmuModel;
+}
+""",
+        encoding="utf-8",
+    )
+    source = tmp_path / "one_producer.sysml"
+    source.write_text(
+        """package OneProducer {
+  private import PyfmiProducers::*;
+
+  part def CsvLeaf :> CsvComponent;
+}
+""",
+        encoding="utf-8",
+    )
+
+    architecture = load_architecture(source, includes=(library,))
+
+    assert [definition.name for definition in fmu_units(architecture)] == [
+        "CsvLeaf",
+        "Standalone",
+    ]
+
+
 class _Architecture:
     """The only part of a loaded architecture ``load_with_interop`` reads."""
 
@@ -130,6 +234,24 @@ def test_an_include_root_can_make_the_import_visible() -> None:
     assert calls == [
         ("model.sysml", ("lib",)),
         ("model.sysml", ("lib", interop_definitions())),
+    ]
+
+
+@pytest.mark.unit
+def test_load_with_definitions_adds_producers_when_imported() -> None:
+    from pyfmi_sysml import load_with_definitions
+
+    calls: list[tuple[object, tuple[object, ...]]] = []
+
+    def load(source, *roots):
+        calls.append((source, roots))
+        return _Architecture({"PyfmiProducers": object()})
+
+    load_with_definitions("model.sysml", load)
+
+    assert calls == [
+        ("model.sysml", ()),
+        ("model.sysml", (producers_definitions(),)),
     ]
 
 

@@ -1,13 +1,15 @@
 """Re-export the installable vocabulary and the composition's export selection.
 
-The shared ``PysspCore`` and ``PyfmiInterop`` vocabularies ship with
+The shared ``PysspCore``, ``PyfmiInterop``, and ``PyfmiProducers``
+vocabularies ship with
 :mod:`pycps_sysml_definitions`, so a model author can install the definitions
 without this package.  This module exposes the same vocabulary from the
 composition layer's public surface and owns the one policy that decides when a
 shared root joins a load: each vocabulary is an include root, and a package is
 added only when the architecture imports it.  ``PysspCore`` is supplied when a
-model imports ``PysspCore`` and ``PyfmiInterop`` when it imports
-``PyfmiInterop``; a model that imports neither is loaded with the caller's
+model imports ``PysspCore``, ``PyfmiInterop`` when it imports
+``PyfmiInterop``, and ``PyfmiProducers`` when it imports
+``PyfmiProducers``; a model that imports none is loaded with the caller's
 roots alone.
 """
 
@@ -17,18 +19,24 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from pycps_sysml_definitions import core_definitions, interop_definitions
+from pycps_sysml_definitions import (
+    core_definitions,
+    interop_definitions,
+    producers_definitions,
+)
 
 __all__ = [
     "interop_definitions",
     "load_with_definitions",
     "load_with_interop",
+    "producers_definitions",
 ]
 
 #: Imported package name and the bundled vocabulary root it needs, core first.
 _DEFINITION_ROOTS: tuple[tuple[str, Callable[[], Path]], ...] = (
     ("PysspCore", core_definitions),
     ("PyfmiInterop", interop_definitions),
+    ("PyfmiProducers", producers_definitions),
 )
 
 
@@ -43,7 +51,8 @@ def load_with_definitions(
     every model inherits.  ``pyfmi_interfaces`` selects an export unit by
     ``:> FmuModel``, so including a library in an architecture that never
     imports it would expose its definitions as candidates and change that
-    model's composition.  The model declares ``PysspCore`` and ``PyfmiInterop``
+    model's composition.  The model declares ``PysspCore``,
+    ``PyfmiInterop``, or ``PyfmiProducers``
     in its imports only when it wants the shared types, so each include is
     conditional on that declaration; an imported package root can make such a
     declaration visible too, so the check runs after the caller's roots are

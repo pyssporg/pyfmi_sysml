@@ -10,8 +10,9 @@ package's emitters. It also owns the interop adapter flow: `parse` extracts
 attribute values from the reduction and maps them to a `ModelSpec`, and
 `generate_adapter` emits the generated model tree through interop's public
 `generate_model`.
-`load_with_interop` and the `PyfmiInterop` include policy live here, not in the
-vocabulary package. The FMI interface model, its emitters, and `pyfmi package`
+`load_with_interop` and the shared include policies live here, not in the
+vocabulary package: `PysspCore`, `PyfmiInterop`, and `PyfmiProducers` are
+included only when the model imports them. The FMI interface model, its emitters, and `pyfmi package`
 live in `pyfmi_interfaces`; `pyfmi_interop` owns the protobuf `ModelSpec` and the
 adapter model on one versioned wire, and takes only its FMI facade from
 `pyfmi_interfaces`. This package is the composition layer that owns the SysML
@@ -77,7 +78,7 @@ target = generate_adapter(parsed, "build/adapter")
 
 Also exported: `load_model`, `load_architecture`, `model_from_architecture`,
 `model_from_sysml`, `ParsedModel`,
-`interop_definitions`, `load_with_interop`, `DEFAULT_STEP_SIZE_S`, and
+`interop_definitions`, `producers_definitions`, `load_with_interop`, `DEFAULT_STEP_SIZE_S`, and
 `DEFAULT_STRING_CAPACITY`.
 
 ## Builder bridge
@@ -92,7 +93,10 @@ builder that returns an `ArtifactReceipt`.
 
 `pyfmi_sysml.builders` provides six concrete wrappers, one module
 each (`fmu.py`, `interop.py`, `rpr.py`, `csv.py`, `scenario.py`,
-`me_to_cs.py`) sharing common helpers in `_common.py`. Each declares a
+`me_to_cs.py`) sharing common helpers in `_common.py`. The `CsvComponent` and
+`ScenarioComponent` FMU bases and their default parameter ports ship in the
+shared `producers.sysml` vocabulary (`package PyfmiProducers`) and are included
+only when the model imports `PyfmiProducers`. Each wrapper declares a
 `pyssp.builders` entry point, imports its producer package and the
 `pycps_sysml` dialect helpers lazily, and reads per-part settings from
 `BuildContext.builder_options` keyed by `node.part_def.name`:
