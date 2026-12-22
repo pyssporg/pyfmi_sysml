@@ -134,10 +134,10 @@ def load_architecture(
 
     ``includes`` are extra package roots (files or directories) merged into the
     load, so a model can import a library that defines its FMU base or the
-    exported leaf itself.  The bundled ``PysspCore`` and ``PyfmiInterop``
-    vocabularies are added to the roots only when the architecture imports them,
-    exactly as in :func:`load_model`.  Call this once to export several units
-    from the same parse, passing each name to
+    exported leaf itself.  The bundled ``PysspCore``, ``PyfmiInterop``, and
+    ``PyfmiProducers`` vocabularies are added to the roots only when the
+    architecture imports them, exactly as in :func:`load_model`.  Call this once
+    to export several units from the same parse, passing each name to
     :func:`model_from_architecture` as ``composition=``.
     """
 

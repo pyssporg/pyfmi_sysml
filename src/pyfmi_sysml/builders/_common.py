@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -73,13 +74,48 @@ def optional(
     return default if value is None else value
 
 
+def validate_fmu_source(path: Path, part_name: str) -> Path:
+    """Check ``path`` is an extracted FMU directory or FMU zip archive."""
+
+    if path.is_dir():
+        if not (path / "modelDescription.xml").is_file():
+            raise ValueError(
+                f"{part_name}: extracted FMU source {path} has no "
+                "modelDescription.xml"
+            )
+        return path
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{part_name}: FMU source does not exist: {path}"
+        )
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
+    except zipfile.BadZipFile as error:
+        raise ValueError(
+            f"{part_name}: FMU source {path} is not a ZIP archive"
+        ) from error
+    if "modelDescription.xml" not in names:
+        raise ValueError(
+            f"{part_name}: FMU source {path} has no modelDescription.xml"
+        )
+    return path
+
+
 class MarkerBuilder:
     """Base for builders that claim one part-type marker."""
 
     id = ""
     marker = ""
 
-    def handles(self, part: PartDefinition, architecture: Architecture) -> bool:
-        from pycps_sysml.metadata.helpers import specializes_marker_deep
+    def rank(
+        self, part: PartDefinition, architecture: Architecture
+    ) -> tuple[int, ...] | None:
+        from pycps_build import inheritance_rank
 
-        return specializes_marker_deep(architecture, part, self.marker)
+        if not self.marker:
+            return None
+        return inheritance_rank(architecture, part, self.marker)
+
+    def handles(self, part: PartDefinition, architecture: Architecture) -> bool:
+        return self.rank(part, architecture) is not None

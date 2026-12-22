@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pyfmi_sysml.builder import spec_for_part, target_for_part
-from pyfmi_sysml.builders._common import MarkerBuilder, options_for
+from pyfmi_sysml.builders._common import MarkerBuilder, options_for, validate_fmu_source
 
 if TYPE_CHECKING:
     from pycps_build.contract import ArtifactReceipt, BuildContext, BuildNode
@@ -45,17 +44,5 @@ class InteropBuilder(MarkerBuilder):
                 f"interop compile_model did not produce an FMU for part "
                 f"{part.name!r}: {produced}"
             )
-        try:
-            with zipfile.ZipFile(produced) as archive:
-                names = set(archive.namelist())
-        except zipfile.BadZipFile as error:
-            raise ValueError(
-                f"interop FMU {produced} for part {part.name!r} is not a ZIP "
-                "archive"
-            ) from error
-        if "modelDescription.xml" not in names:
-            raise ValueError(
-                f"interop FMU {produced} for part {part.name!r} has no "
-                "modelDescription.xml"
-            )
-        return ArtifactReceipt(kind="fmu", path=produced, identity=part.name)
+        path = validate_fmu_source(produced, part.name)
+        return ArtifactReceipt(kind="fmu", path=path, identity=part.name)

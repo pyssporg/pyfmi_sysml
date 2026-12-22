@@ -10,8 +10,9 @@ package's emitters. It also owns the interop adapter flow: `parse` extracts
 attribute values from the reduction and maps them to a `ModelSpec`, and
 `generate_adapter` emits the generated model tree through interop's public
 `generate_model`.
-`load_with_interop` and the `PyfmiInterop` include policy live here, not in the
-vocabulary package. The FMI interface model, its emitters, and `pyfmi package`
+`load_with_interop` and the shared include policies live here, not in the
+vocabulary package: `PysspCore`, `PyfmiInterop`, and `PyfmiProducers` are
+included only when the model imports them. The FMI interface model, its emitters, and `pyfmi package`
 live in `pyfmi_interfaces`; `pyfmi_interop` owns the protobuf `ModelSpec` and the
 adapter model on one versioned wire, and takes only its FMI facade from
 `pyfmi_interfaces`. This package is the composition layer that owns the SysML
@@ -77,7 +78,7 @@ target = generate_adapter(parsed, "build/adapter")
 
 Also exported: `load_model`, `load_architecture`, `model_from_architecture`,
 `model_from_sysml`, `ParsedModel`,
-`interop_definitions`, `load_with_interop`, `DEFAULT_STEP_SIZE_S`, and
+`interop_definitions`, `producers_definitions`, `load_with_interop`, `DEFAULT_STEP_SIZE_S`, and
 `DEFAULT_STRING_CAPACITY`.
 
 ## Builder bridge
@@ -90,15 +91,19 @@ the cwd, falling back to `output_dir/<part>.fmu`), and `SysmlFmuBuilder` wraps
 a `handles` predicate and an `emit(ModelSpec, Path)` callback into a reusable
 builder that returns an `ArtifactReceipt`.
 
-`pyfmi_sysml.builders` provides five concrete producer wrappers, one module
-each (`interop.py`, `rpr.py`, `csv.py`, `scenario.py`, `me_to_cs.py`) sharing
-common helpers in `_common.py`. Each declares a `pyssp.builders` entry point,
-imports its producer package and the `pycps_sysml` dialect helpers lazily, and
-reads per-part settings from `BuildContext.builder_options` keyed by
-`node.part_def.name`:
+`pyfmi_sysml.builders` provides six concrete wrappers, one module
+each (`fmu.py`, `interop.py`, `rpr.py`, `csv.py`, `scenario.py`,
+`me_to_cs.py`) sharing common helpers in `_common.py`. The `CsvComponent` and
+`ScenarioComponent` FMU bases and their default parameter ports ship in the
+shared `producers.sysml` vocabulary (`package PyfmiProducers`) and are included
+only when the model imports `PyfmiProducers`. Each wrapper declares a
+`pyssp.builders` entry point, imports its producer package and the
+`pycps_sysml` dialect helpers lazily, and reads per-part settings from
+`BuildContext.builder_options` keyed by `node.part_def.name`:
 
 | Builder | id | Claims parts by | Options |
 | --- | --- | --- | --- |
+| `FmuBuilder` | `fmu` | specializes `FmuModel`; lowest-precedence generic claim | validates the declared `fmu_meta.source`; accepts an FMU zip or extracted FMU directory |
 | `InteropBuilder` | `interop` | specializes `FmuInterop` | optional `serialization` |
 | `RprBuilder` | `rpr` | named `RprEntity`, specializes `RprEntity`, or exposes `rpr_contract` | optional `name` (default part name), `step_size_s`, `frame_mode` |
 | `CsvBuilder` | `csv` | specializes `CsvComponent` | required `csv_path`; optional `model_name` (default part name), `csv_path_parameter` (default `csv_path`), `runtime_library`, `copy_source_csv` (default `true`) |
@@ -112,10 +117,13 @@ naming the part and option. `MeToCsBuilder` runs the `cs-fmu-packager` CLI
 standalone-CLI role; its real build requires `cs-fmu-packager` with
 CMake/vcpkg/SUNDIALS and is not verified end to end in this workspace.
 
-`pyfmi_sysml` owns no registry, registers no catch-all builder, and registers no
-`ssp` entry point. The builders above are concrete custom producers resolved by
-`pycps_build.BuilderRegistry`; the default `ssp` builder stays in `pyssp_sysml`
-and applies to composite nodes only.
+Every producer builder validates its written FMU through the shared FMU-shape
+check before returning a receipt. `FmuBuilder` applies the same check to an
+already-authored FMU and never writes or copies it. `pyfmi_sysml` owns no
+registry and registers no `ssp` entry point. The builders above are concrete
+wrappers resolved by `pycps_build.BuilderRegistry`; lower inheritance rank wins,
+with marker producers ranked ahead of the generic `FmuModel` claim. The default
+`ssp` builder stays in `pyssp_sysml` and applies to composite nodes only.
 
 ## Examples
 

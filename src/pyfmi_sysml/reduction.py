@@ -281,6 +281,14 @@ def export_identity(component: Component) -> ExportIdentity:
     return ExportIdentity(model_name=component.name)
 
 
+_NON_EXPORTABLE_FMU_ROLES = frozenset(
+    {
+        "PyfmiProducers::CsvComponent",
+        "PyfmiProducers::ScenarioComponent",
+    }
+)
+
+
 def _fmu_leaves(
     architecture: Architecture, candidates: list[PartDefinition]
 ) -> list[PartDefinition]:
@@ -296,7 +304,8 @@ def _fmu_leaves(
 
     A definition an included package owns is still a candidate: a library may
     define the FMU another model packages, and the candidate is selected by
-    the same rule.
+    the same rule. Only the explicitly qualified abstract producer roles are
+    excluded directly, whether concreted or not; unrelated siblings are not.
     """
     keys = {architecture.stored_key(definition) for definition in candidates}
     ancestors: set[str] = set()
@@ -315,10 +324,12 @@ def _fmu_leaves(
             if key in keys and key != owned:
                 ancestors.add(key)
             pending.extend(base.specializes)
+
     return [
         definition
         for definition in candidates
-        if architecture.stored_key(definition) not in ancestors
+        if (key := architecture.stored_key(definition)) not in ancestors
+        and key not in _NON_EXPORTABLE_FMU_ROLES
     ]
 
 

@@ -8,7 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pyfmi_sysml.builder import target_for_part
-from pyfmi_sysml.builders._common import MarkerBuilder, optional, options_for
+from pyfmi_sysml.builders._common import (
+    MarkerBuilder,
+    optional,
+    options_for,
+    validate_fmu_source,
+)
 
 if TYPE_CHECKING:
     from pycps_build.contract import ArtifactReceipt, BuildContext, BuildNode
@@ -24,16 +29,24 @@ class RprBuilder(MarkerBuilder):
     marker = "RprEntity"
     contract_attribute = "rpr_contract"
 
-    def handles(self, part: PartDefinition, architecture: Architecture) -> bool:
-        from pycps_sysml.metadata.helpers import specializes_marker_deep
-
-        if specializes_marker_deep(architecture, part, self.marker):
-            return True
+    def rank(
+        self, part: PartDefinition, architecture: Architecture
+    ) -> tuple[int, ...] | None:
+        from pycps_build import inheritance_rank
         from pycps_sysml.model import effective_members
 
-        return self.contract_attribute in effective_members(
+        marker_rank = inheritance_rank(architecture, part, self.marker)
+        if self.contract_attribute in effective_members(
             architecture, part
-        ).attributes
+        ).attributes:
+            marker_rank = min(
+                (candidate for candidate in (marker_rank, (0,)) if candidate),
+                default=None,
+            )
+        return marker_rank
+
+    def handles(self, part: PartDefinition, architecture: Architecture) -> bool:
+        return self.rank(part, architecture) is not None
 
     def build(self, node: BuildNode, context: BuildContext) -> ArtifactReceipt:
         from pycps_build.contract import ArtifactReceipt
@@ -64,4 +77,5 @@ class RprBuilder(MarkerBuilder):
                 if target.exists():
                     target.unlink()
                 shutil.move(str(produced), str(target))
-        return ArtifactReceipt(kind="fmu", path=target, identity=part.name)
+        path = validate_fmu_source(target, part.name)
+        return ArtifactReceipt(kind="fmu", path=path, identity=part.name)

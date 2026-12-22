@@ -13,6 +13,7 @@ Per-part settings come from ``BuildContext.builder_options`` keyed by part name.
 from __future__ import annotations
 
 from pyfmi_sysml.builders.csv import CSV_BUILDER_ID, CsvBuilder
+from pyfmi_sysml.builders.fmu import FMU_BUILDER_ID, FmuBuilder
 from pyfmi_sysml.builders.interop import INTEROP_BUILDER_ID, InteropBuilder
 from pyfmi_sysml.builders.me_to_cs import ME_TO_CS_BUILDER_ID, MeToCsBuilder
 from pyfmi_sysml.builders.rpr import RPR_BUILDER_ID, RprBuilder
@@ -23,11 +24,13 @@ from pyfmi_sysml.builders.scenario import (
 
 __all__ = [
     "CSV_BUILDER_ID",
+    "FMU_BUILDER_ID",
     "INTEROP_BUILDER_ID",
     "ME_TO_CS_BUILDER_ID",
     "RPR_BUILDER_ID",
     "SCENARIO_BUILDER_ID",
     "CsvBuilder",
+    "FmuBuilder",
     "InteropBuilder",
     "MeToCsBuilder",
     "RprBuilder",
